@@ -1,4 +1,4 @@
-"""Keşif 3. tur: Kariyer Kapısı aktif ilan listesi (arka plan API'si)."""
+"""Keşif 4. tur: Kariyer Kapısı aktif ilan listesinin arka plan API'si."""
 import json
 import pathlib
 import re
@@ -8,19 +8,18 @@ CIKTI = pathlib.Path("kesif")
 CIKTI.mkdir(exist_ok=True)
 UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
       "(KHTML, like Gecko) Chrome/124.0 Safari/537.36")
-SADECE_ISTEK = ["https://kariyerkapisi.gov.tr/js/RSS/RssLinkiAl.t3kh3062ko.js"]
-TARAYICI = ["https://kariyerkapisi.gov.tr/isealim"]
-GURULTU = ("doubleclick", "adtrafficquality", "analitik.bik", "Banner/GetDetail", "medya.ilan", "AbpUserConfiguration")
+SITE = "https://kariyerkapisi.gov.tr"
+H = {"User-Agent": UA}
 
 
 def ad(url):
     return re.sub(r"[^a-z0-9]+", "_", url.lower()).strip("_")[:70]
 
 
-def istek(url):
+def al(url):
     try:
-        r = requests.get(url, headers={"User-Agent": UA}, timeout=30)
-        (CIKTI / f"{ad(url)}__requests.txt").write_text(r.text[:200000], encoding="utf-8")
+        r = requests.get(url, headers=H, timeout=30)
+        (CIKTI / f"{ad(url)}.txt").write_text(r.text[:150000], encoding="utf-8")
         return {"status": r.status_code, "uzunluk": len(r.text), "tip": r.headers.get("content-type")}
     except Exception as e:
         return {"hata": str(e)}
@@ -28,41 +27,45 @@ def istek(url):
 
 def tarayici(url):
     from playwright.sync_api import sync_playwright
-    xhr = []
+    kayit = []
     with sync_playwright() as p:
         b = p.chromium.launch()
         pg = b.new_page(user_agent=UA, locale="tr-TR")
 
         def yakala(resp):
-            if any(g in resp.url for g in GURULTU):
+            rq = resp.request
+            if rq.resource_type not in ("xhr", "fetch") or "google" in resp.url:
                 return
-            tip = resp.headers.get("content-type", "")
-            if "json" in tip or "xml" in tip:
-                try:
-                    govde = resp.text()[:8000]
-                except Exception:
-                    govde = ""
-                rq = resp.request
-                xhr.append({"metod": rq.method, "istek_govdesi": (rq.post_data or "")[:2000],
-                            "url": resp.url, "status": resp.status, "ornek": govde})
+            try:
+                govde = resp.text()[:6000]
+            except Exception:
+                govde = ""
+            kayit.append({"metod": rq.method, "url": resp.url, "status": resp.status,
+                          "istek_govdesi": (rq.post_data or "")[:1500],
+                          "tip": resp.headers.get("content-type", ""), "ornek": govde})
 
         pg.on("response", yakala)
         try:
             pg.goto(url, wait_until="domcontentloaded", timeout=60000)
-            pg.wait_for_timeout(10000)
-            (CIKTI / f"{ad(url)}__render.html").write_text(pg.content()[:400000], encoding="utf-8")
-            pg.screenshot(path=str(CIKTI / f"{ad(url)}.png"))
+            pg.wait_for_timeout(15000)
+            (CIKTI / "isealim_render.html").write_text(pg.content()[:300000], encoding="utf-8")
+            pg.screenshot(path=str(CIKTI / "isealim.png"))
         except Exception as e:
-            xhr.append({"hata": str(e)[:500]})
+            kayit.append({"hata": str(e)[:500]})
         b.close()
-    return xhr
+    return kayit
 
 
 if __name__ == "__main__":
-    rapor = {}
-    for u in SADECE_ISTEK:
-        rapor[u] = {"requests": istek(u)}
-    for u in TARAYICI:
-        rapor[u] = {"xhr": tarayici(u)}
+    rapor = {"istekler": {}}
+    # 1) RSS adresi denemeleri
+    for u in [SITE + "/RSS", SITE + "/RSS?t=Memur", SITE + "/RSS/"]:
+        rapor["istekler"][u] = al(u)
+    # 2) isealim sayfasının kendi JS dosyaları (apiURL burada)
+    html = requests.get(SITE + "/isealim", headers=H, timeout=30).text
+    for src in sorted(set(re.findall(r'src="(/js/[^"]+)"', html))):
+        rapor["istekler"][SITE + src] = al(SITE + src)
+    # 3) tarayıcıyla arka plan istekleri
+    rapor["xhr"] = tarayici(SITE + "/isealim")
     (CIKTI / "rapor.json").write_text(json.dumps(rapor, ensure_ascii=False, indent=1), encoding="utf-8")
-    print({u: v.get("requests") or len(v.get("xhr", [])) for u, v in rapor.items()})
+    print({k: v.get("status", v.get("hata")) for k, v in rapor["istekler"].items()}, len(rapor["xhr"]))

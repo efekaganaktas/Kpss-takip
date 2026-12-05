@@ -63,3 +63,22 @@ def ilan_mesaji(i, baslik_oneki: str = "🆕 Yeni ilan") -> tuple[str, list[tupl
     if dash:
         butonlar.append(("📊 Panel", dash))
     return "\n".join(satirlar), butonlar
+
+
+def ozet_mesajlari(ilanlar, baslik: str) -> list[str]:
+    """Birden çok ilanı kısa satırlar halinde özetler (4000 karakter sınırına göre bölünür)."""
+    simge = {"uygun": "✅", "kontrol": "⚠️"}
+    satirlar = []
+    for i in ilanlar:
+        son = f" · son {_tarih(i.son_basvuru)}" if i.son_basvuru else ""
+        yer = f" ({_e(i.il)})" if i.il else ""
+        satirlar.append(f'{simge.get(i.durum, "")} <a href="{html.escape(i.url, quote=True)}">{_e(i.baslik)}</a>{yer}{son}')
+    mesajlar, cur = [], baslik
+    for s in satirlar:
+        if len(cur) + len(s) + 2 > 3500:
+            mesajlar.append(cur)
+            cur = ""
+        cur += "\n\n" + s if cur else s
+    if cur:
+        mesajlar.append(cur)
+    return mesajlar

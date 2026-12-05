@@ -13,6 +13,7 @@ import requests
 from bs4 import BeautifulSoup
 
 from ..config import tr_lower
+from .. import sartlar
 from ..models import Ilan, make_id
 from .base import HEADERS, Kaynak, KaynakHatasi
 
@@ -21,18 +22,8 @@ API = SITE + "/api/api/services/app"
 SAYFA_BOYUTU = 12
 MAKS_SAYFA = 20          # en fazla 240 ilan taranır (kategori ~150 ilan)
 OZET_UZUNLUK = 1500
+METIN_UZUNLUK = 12000
 
-BASVURU_KANALLARI = [
-    ("kariyerkapisi", "Kariyer Kapısı (e-Devlet)"),
-    ("kariyer kapısı", "Kariyer Kapısı (e-Devlet)"),
-    ("ais.osym", "ÖSYM AİS"),
-    ("ösym", "ÖSYM"),
-    ("iskur", "İŞKUR"),
-    ("e-devlet", "e-Devlet"),
-    ("e-posta", "E-posta"),
-    ("posta yoluyla", "Posta"),
-    ("elden", "Elden başvuru"),
-]
 YASAK_BASLIK = {"host", "content-length", "cookie", "user-agent", "origin", "referer",
                 "accept-encoding", "connection"}
 KATEGORI_SAYFASI = SITE + "/ilan/kategori/8/kamu-akademik-personel"
@@ -189,21 +180,15 @@ class IlanGov(Kaynak):
     def _detayla(self, ilan: Ilan, d: dict) -> None:
         html = d.get("content") or ""
         metin = _metne_cevir(html)
+        ilan.metin = metin[:METIN_UZUNLUK]
         ilan.ozet = metin[:OZET_UZUNLUK]
-        # son başvuru: önce yapısal alan, yoksa metinden
+        # son başvuru: önce yapısal alan, yoksa metinden (mantık kontrolüyle)
         for f in d.get("adTypeFilters") or []:
             if "son başvuru" in tr_lower(f.get("key", "")):
                 ilan.son_basvuru = _tarih_iso(f.get("value", ""))
         if not ilan.son_basvuru:
-            m = re.search(r"son\s+başvuru[^.]{0,120}?(\d{1,2}[./]\d{1,2}[./]20\d{2})", metin, re.I)
-            if m:
-                ilan.son_basvuru = _tarih_iso(m.group(1))
-        # başvuru kanalı ve linki
-        dusuk = tr_lower(html)
-        for anahtar, ad in BASVURU_KANALLARI:
-            if anahtar in dusuk:
-                ilan.basvuru_kanali = ad
-                break
+            ilan.son_basvuru = sartlar.son_basvuru_bul(metin, ilan.yayin_tarihi)
+        ilan.basvuru_kanali = sartlar.kanal_bul(metin)
         linkler = re.findall(r"https?://[^\s<>\"')]+", html)
         tercih = [l for l in linkler if any(t in l.lower() for t in TERCIH_LINK)]
         if tercih:

@@ -1,41 +1,54 @@
-"""Aşama 2 eşleştirici: unvan/kategori anahtar kelimeleri + metinden ipuçları.
-Aşama 3'te yaş/puan/askerlik/bölüm şartı ayrıştırması eklenecek."""
+"""Eşleştirici: önce unvan/kategori ilgisi, sonra sartlar.analiz ile şart kontrolü."""
+from . import sartlar
 from .config import tr_lower
 
-IPUCLARI = [
-    ("bilgisayar programcılığı", "İlanda 'bilgisayar programcılığı' geçiyor"),
-    ("ön lisans", "İlanda 'ön lisans' şartı geçiyor"),
-    ("önlisans", "İlanda 'önlisans' şartı geçiyor"),
-    ("kpss", "İlanda KPSS şartı geçiyor"),
-    ("bilişim", "İlanda 'bilişim' geçiyor"),
-]
+KURAL_SURUMU = 2   # kurallar değişince artır: tüm kayıtlı ilanlar sessizce yeniden değerlendirilir
+
+VARSAYILAN_HARIC = ["danışmanlık hizmet", "uzman erbaş", "uzman çavuş", "sınav duyurusu", "iptal ilanı"]
+VARSAYILAN_KATEGORILER = ["mahalli idareler", "ilk defa atanacak", "bilişim personeli",
+                          "sözleşmeli personel", "kpss b"]
 
 
 def siniflandir(ilan, profil: dict) -> None:
     baslik_kat = tr_lower(f"{ilan.baslik} {ilan.kategori}")
-    tum = tr_lower(f"{ilan.baslik} {ilan.kategori} {ilan.ozet}")
-    onceki_kontrol = [k for k in ilan.kontrol if "detayı alınamadı" in k]
-    ilan.karsilanan, ilan.kontrol, ilan.karsilanmayan = [], list(onceki_kontrol), []
+    metin = ilan.metin or ilan.ozet
+    tum = tr_lower(f"{baslik_kat} {metin}")
+    ilan.karsilanan, ilan.kontrol, ilan.karsilanmayan = [], [], []
 
-    # eleme sadece başlık + kategoriye bakar (uzun ilan metninde bir 'mühendis' geçmesi ilanı elememeli)
-    for k in profil.get("haric_anahtar_kelimeler", []):
+    # 1) eleme: sadece başlık + kategori (uzun metinde tesadüfen geçen kelime ilanı elememeli)
+    for k in list(profil.get("haric_anahtar_kelimeler", [])) + VARSAYILAN_HARIC:
         if tr_lower(k) in baslik_kat:
             ilan.durum = "uygun_degil"
             ilan.karsilanmayan = [f"Unvan ilgi alanı dışı ({k})"]
             return
 
-    eslesen = [k for k in profil.get("unvan_anahtar_kelimeler", []) if tr_lower(k) in tum]
+    # 2) ilgi: başlık/kategori anahtar kelimesi, ilgili kategori veya bölümün adı
+    unvanlar = [tr_lower(x) for x in profil.get("unvan_anahtar_kelimeler", [])]
+    kategoriler = [tr_lower(x) for x in profil.get("kategori_anahtar_kelimeler", VARSAYILAN_KATEGORILER)]
+    eslesen = next((k for k in unvanlar if k in baslik_kat), None) \
+        or next((k for k in kategoriler if k in tr_lower(ilan.kategori)), None)
+    if not eslesen and "bilgisayar programcılığı" in tum:
+        eslesen = "bilgisayar programcılığı"
     if not eslesen:
         ilan.durum = "uygun_degil"
-        ilan.karsilanmayan = ["Unvan ilgi alanınla eşleşmiyor"]
+        ilan.karsilanmayan = ["Unvan/kategori ilgi alanınla eşleşmiyor"]
         return
 
-    ilan.durum = "kontrol"
-    ilan.karsilanan = [f"Unvan eşleşti ({eslesen[0]})"]
-    for anahtar, mesaj in IPUCLARI:
-        if anahtar in tum:
-            ilan.karsilanan.append(mesaj)
-    ilan.kontrol.append("Yaş, puan, askerlik, bölüm şartlarını ilandan oku (otomatik kontrol Aşama 3'te)")
+    # 3) şart analizi
+    sonuc = sartlar.analiz(metin, profil)
+    ilan.karsilanan = [f"İlgi alanı: {eslesen}"] + sonuc["karsilanan"]
+    ilan.kontrol = list(sonuc["kontrol"])
+    ilan.karsilanmayan = sonuc["karsilanmayan"]
+    if not ilan.metin:
+        ilan.kontrol.append("İlan metni tam alınamadı, linkten oku")
+
     for il in profil.get("il_tercih", []):
         if tr_lower(il) in tr_lower(f"{ilan.il} {ilan.kurum}"):
             ilan.karsilanan.append(f"Tercih ettiğin il: {il} ⭐")
+
+    if ilan.karsilanmayan:
+        ilan.durum = "uygun_degil"
+    elif ilan.kontrol or not sonuc["pozitif"]:
+        ilan.durum = "kontrol"
+    else:
+        ilan.durum = "uygun"

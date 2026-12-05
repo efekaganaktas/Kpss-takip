@@ -20,6 +20,7 @@ class Ilan:
     kategori: str = ""
     yayin_tarihi: str = ""
     ozet: str = ""
+    metin: str = ""                # ilanın tam metni (şart ayrıştırma için)
     durum: str = "kontrol"         # uygun | kontrol | uygun_degil
     karsilanan: list = field(default_factory=list)
     kontrol: list = field(default_factory=list)
