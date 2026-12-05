@@ -1,0 +1,28 @@
+import hashlib
+from dataclasses import dataclass, field
+
+
+def make_id(kaynak: str, anahtar: str) -> str:
+    return hashlib.sha1(f"{kaynak}|{anahtar}".encode("utf-8")).hexdigest()[:16]
+
+
+@dataclass
+class Ilan:
+    id: str
+    kaynak: str
+    baslik: str
+    url: str
+    kurum: str = ""
+    il: str = ""
+    son_basvuru: str = ""          # ISO: YYYY-MM-DD
+    basvuru_kanali: str = ""
+    basvuru_url: str = ""
+    ozet: str = ""
+    durum: str = "kontrol"         # uygun | kontrol | uygun_degil
+    karsilanan: list = field(default_factory=list)
+    kontrol: list = field(default_factory=list)
+    karsilanmayan: list = field(default_factory=list)
+    ilk_gorulme: str = ""
+    bildirildi: bool = False
+    hatirlatma_3: bool = False
+    hatirlatma_1: bool = False

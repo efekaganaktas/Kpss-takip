@@ -1,0 +1,42 @@
+# Gerçek profilin GitHub Secrets içinde PROFIL_YAML olarak durur.
+# Yerelde denemek istersen bu dosyayı profil.yaml olarak kopyala (git'e girmez).
+ogrenim: onlisans
+bolum: Bilgisayar Programcılığı
+kpss:
+  tur: P93
+  puan: 66
+yas: 22
+cinsiyet: erkek
+askerlik: tecilli
+ehliyet: [B]
+il_tercih: [Trabzon]      # bildirimde öne çıkar; tüm iller takip edilir
+
+# Başlıkta/özette bunlardan biri geçerse ilan ilgi alanına girer (küçük harf, Türkçe)
+unvan_anahtar_kelimeler:
+  - bilgisayar işletmeni
+  - bilgisayar programcısı
+  - programcı
+  - bilişim
+  - veri hazırlama
+  - tekniker
+  - teknisyen
+  - vhki
+  - zabıt katibi
+  - memur
+  - büro
+  - sözleşmeli personel
+  - destek personeli
+
+# Bunlardan biri geçerse ilan elenir (lisans/uzmanlık gerektirenler vb.)
+haric_anahtar_kelimeler:
+  - öğretim üyesi
+  - öğretim görevlisi
+  - araştırma görevlisi
+  - doktor
+  - hemşire
+  - avukat
+  - mühendis
+  - uzman yardımcısı
+  - müfettiş
+  - hakim
+  - savcı
