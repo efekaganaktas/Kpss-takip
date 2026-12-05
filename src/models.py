@@ -17,6 +17,8 @@ class Ilan:
     son_basvuru: str = ""          # ISO: YYYY-MM-DD
     basvuru_kanali: str = ""
     basvuru_url: str = ""
+    kategori: str = ""
+    yayin_tarihi: str = ""
     ozet: str = ""
     durum: str = "kontrol"         # uygun | kontrol | uygun_degil
     karsilanan: list = field(default_factory=list)

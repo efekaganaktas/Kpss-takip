@@ -1,3 +1,4 @@
-from .kamuilan import KamuIlan
+from .ilangov import IlanGov
 
-KAYNAKLAR = [KamuIlan()]
+# kamuilan.sbb.gov.tr yurt dışı IP'leri (GitHub Actions dahil) engelliyor (403), o yüzden yok.
+KAYNAKLAR = [IlanGov()]

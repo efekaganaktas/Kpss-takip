@@ -14,7 +14,7 @@ class KaynakHatasi(Exception):
 class Kaynak:
     ad = "kaynak"
 
-    def getir(self):  # -> list[Ilan]
+    def getir(self, bilinen: set):  # -> list[Ilan]; bilinen: DB'deki ilan id'leri
         raise NotImplementedError
 
     @staticmethod

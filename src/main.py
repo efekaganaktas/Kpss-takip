@@ -38,7 +38,7 @@ def calistir() -> None:
     for kaynak in KAYNAKLAR:
         onceki_ok = durum["kaynaklar"].get(kaynak.ad, {}).get("ok", True)
         try:
-            ilanlar = kaynak.getir()
+            ilanlar = kaynak.getir(set(db))
             durum["kaynaklar"][kaynak.ad] = {"ok": True, "sayi": len(ilanlar)}
         except Exception as e:  # tek kaynak bozulsa diğerleri sürsün
             durum["kaynaklar"][kaynak.ad] = {"ok": False, "hata": str(e)[:300]}
@@ -54,7 +54,10 @@ def calistir() -> None:
             db[i.id] = i
             yeni += 1
 
-    if ilk_calisma:
+    herhangi_ok = any(v.get("ok") for v in durum["kaynaklar"].values())
+    if ilk_calisma and not herhangi_ok:
+        pass  # hiçbir kaynak çalışmadı: kurulum mesajı gönderme, sonraki çalışmada tekrar dene
+    elif ilk_calisma:
         telegram.gonder(f"✅ Sistem kuruldu. {len(db)} mevcut ilan kaydedildi (bildirim gönderilmedi). "
                         "Bundan sonra yeni ilanlar gelince haber vereceğim.")
     else:

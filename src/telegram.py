@@ -1,3 +1,4 @@
+import datetime as dt
 import html
 import os
 import requests
@@ -28,6 +29,13 @@ def gonder(metin: str, butonlar: list[tuple[str, str]] | None = None) -> None:
         raise RuntimeError(f"Telegram hatası {r.status_code}: {r.text[:200]}")
 
 
+def _tarih(iso: str) -> str:
+    try:
+        return dt.date.fromisoformat(iso).strftime("%d.%m.%Y")
+    except ValueError:
+        return iso or ""
+
+
 def _e(s: str) -> str:
     return html.escape(s or "", quote=False)
 
@@ -39,7 +47,7 @@ def ilan_mesaji(i, baslik_oneki: str = "🆕 Yeni ilan") -> tuple[str, list[tupl
         satirlar.append(f"🏛 {_e(i.kurum)}")
     if i.il:
         satirlar.append(f"📍 {_e(i.il)}")
-    satirlar.append(f"📅 Son başvuru: {_e(i.son_basvuru) or 'ilandan kontrol et'}")
+    satirlar.append(f"📅 Son başvuru: {_tarih(i.son_basvuru) or 'ilandan kontrol et'}")
     if i.basvuru_kanali:
         satirlar.append(f"📝 Başvuru: {_e(i.basvuru_kanali)}")
     if i.karsilanan:

@@ -1,4 +1,4 @@
-"""Keşif 2. tur: ilan.gov.tr Kamu-Akademik Personel kategorisi + Kariyer Kapısı RSS."""
+"""Keşif 3. tur: Kariyer Kapısı aktif ilan listesi (arka plan API'si)."""
 import json
 import pathlib
 import re
@@ -8,11 +8,8 @@ CIKTI = pathlib.Path("kesif")
 CIKTI.mkdir(exist_ok=True)
 UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
       "(KHTML, like Gecko) Chrome/124.0 Safari/537.36")
-SADECE_ISTEK = ["https://kariyerkapisi.gov.tr/RSS/RssLinkiAl"]
-TARAYICI = [
-    "https://www.ilan.gov.tr/ilan/kategori/8/kamu-akademik-personel",
-    "https://www.ilan.gov.tr/ilan/2307838/kamu-akademik-personel-kamu-personel-alim-ve-sinavlari-bireysel-danismanlik-hizmeti-alim-ilani",
-]
+SADECE_ISTEK = ["https://kariyerkapisi.gov.tr/js/RSS/RssLinkiAl.t3kh3062ko.js"]
+TARAYICI = ["https://kariyerkapisi.gov.tr/isealim"]
 GURULTU = ("doubleclick", "adtrafficquality", "analitik.bik", "Banner/GetDetail", "medya.ilan", "AbpUserConfiguration")
 
 
