@@ -1,0 +1,21 @@
+name: Kesif
+
+on:
+  workflow_dispatch:
+
+jobs:
+  kesif:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install requests playwright
+      - run: playwright install --with-deps chromium
+      - run: python -m src.kesif
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kesif
+          path: kesif/
