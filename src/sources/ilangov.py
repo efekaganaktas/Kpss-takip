@@ -4,9 +4,10 @@ Sitenin kendi JSON API'sini kullanır (keşifle doğrulandı):
   GET  /api/api/services/app/AdDetail/GetAdDetail?id=<id>
 """
 import datetime as dt
+import json
 import re
 import time
-from urllib.parse import quote
+from urllib.parse import quote, urlencode
 
 import requests
 from bs4 import BeautifulSoup
@@ -23,13 +24,26 @@ OZET_UZUNLUK = 1500
 
 BASVURU_KANALLARI = [
     ("kariyerkapisi", "Kariyer Kapısı (e-Devlet)"),
+    ("kariyer kapısı", "Kariyer Kapısı (e-Devlet)"),
     ("ais.osym", "ÖSYM AİS"),
+    ("ösym", "ÖSYM"),
     ("iskur", "İŞKUR"),
     ("e-devlet", "e-Devlet"),
     ("e-posta", "E-posta"),
     ("posta yoluyla", "Posta"),
     ("elden", "Elden başvuru"),
 ]
+YASAK_BASLIK = {"host", "content-length", "cookie", "user-agent", "origin", "referer",
+                "accept-encoding", "connection"}
+KATEGORI_SAYFASI = SITE + "/ilan/kategori/8/kamu-akademik-personel"
+UA = HEADERS["User-Agent"]
+JS_FETCH = """async ([url, metod, govde, basliklar]) => {
+  const h = Object.assign({'accept': 'application/json'}, basliklar);
+  if (govde !== null) h['content-type'] = 'application/json';
+  const r = await fetch(url, {method: metod, headers: h, credentials: 'include',
+                              body: govde === null ? undefined : JSON.stringify(govde)});
+  return {status: r.status, text: await r.text()};
+}"""
 TERCIH_LINK = ("kariyerkapisi", "ais.osym", "iskur", "turkiye.gov.tr")
 
 
@@ -61,27 +75,78 @@ class IlanGov(Kaynak):
     def __init__(self):
         self.s = requests.Session()
         self.s.headers.update(HEADERS)
-        self.s.headers.update({"Accept": "application/json", "Referer": SITE + "/ilan/kategori/8/kamu-akademik-personel"})
+        self.s.headers.update({"Accept": "application/json, text/plain, */*", "Origin": SITE,
+                               "Referer": KATEGORI_SAYFASI})
+        self._tarayici_modu = False
+        self._pw = self._br = self._page = None
+        self._basliklar = {}
 
-    # --- ağ katmanı (testte taklit edilebilsin diye ayrı) ---
+    # --- ağ katmanı: önce düz istek, 403 gelirse gerçek tarayıcı ---
+    def _istek(self, metod: str, yol: str, govde=None, params=None):
+        url = API + yol + ("?" + urlencode(params) if params else "")
+        if not self._tarayici_modu:
+            r = self.s.request(metod, url, json=govde, timeout=30)
+            if r.status_code != 403:
+                return r.status_code, r.text
+            print(f"requests 403 aldı ({yol}), tarayıcı moduna geçiliyor")
+            self._tarayici_modu = True
+        return self._tarayicidan(metod, url, govde)
+
+    def _tarayici_ac(self):
+        from playwright.sync_api import sync_playwright
+        self._pw = sync_playwright().start()
+        self._br = self._pw.chromium.launch()
+        ctx = self._br.new_context(user_agent=UA, locale="tr-TR")
+        self._page = ctx.new_page()
+
+        def istegi_yakala(rq):  # sitenin kendi API isteğinin başlıklarını kopyala
+            if "AdsByFilter" in rq.url and not self._basliklar:
+                self._basliklar = {k.lower(): v for k, v in rq.headers.items()
+                                   if k.lower() not in YASAK_BASLIK and not k.lower().startswith(("sec-", ":"))}
+
+        self._page.on("request", istegi_yakala)
+        self._page.goto(KATEGORI_SAYFASI, wait_until="domcontentloaded", timeout=60000)
+        self._page.wait_for_timeout(8000)
+
+    def _tarayicidan(self, metod: str, url: str, govde):
+        if self._page is None:
+            self._tarayici_ac()
+        res = self._page.evaluate(JS_FETCH, [url, metod, govde, self._basliklar])
+        return res["status"], res["text"]
+
+    def _kapat(self):
+        for nesne, ad in ((self._br, "close"), (self._pw, "stop")):
+            try:
+                if nesne:
+                    getattr(nesne, ad)()
+            except Exception:
+                pass
+        self._pw = self._br = self._page = None
+
     def _liste(self, skip: int) -> list:
-        r = self.s.post(API + "/Ad/AdsByFilter", json={"keys": {"txv": [8]}, "skipCount": skip,
-                                                       "maxResultCount": SAYFA_BOYUTU}, timeout=30)
-        if r.status_code != 200:
-            raise KaynakHatasi(f"AdsByFilter HTTP {r.status_code}")
-        j = r.json()
+        kod, metin = self._istek("POST", "/Ad/AdsByFilter",
+                                 govde={"keys": {"txv": [8]}, "skipCount": skip, "maxResultCount": SAYFA_BOYUTU})
+        if kod != 200:
+            raise KaynakHatasi(f"AdsByFilter HTTP {kod}" + (" (tarayıcı modunda)" if self._tarayici_modu else ""))
+        j = json.loads(metin)
         if not j.get("success", True):
             raise KaynakHatasi(f"AdsByFilter hata: {str(j.get('error'))[:200]}")
         return (j.get("result") or {}).get("ads") or []
 
     def _detay(self, ilan_id: str) -> dict:
-        r = self.s.get(API + "/AdDetail/GetAdDetail", params={"id": ilan_id}, timeout=30)
-        if r.status_code != 200:
-            raise KaynakHatasi(f"GetAdDetail HTTP {r.status_code}")
-        return (r.json().get("result") or {})
+        kod, metin = self._istek("GET", "/AdDetail/GetAdDetail", params={"id": ilan_id})
+        if kod != 200:
+            raise KaynakHatasi(f"GetAdDetail HTTP {kod}")
+        return json.loads(metin).get("result") or {}
 
     # --- ana akış ---
     def getir(self, bilinen: set):
+        try:
+            return self._getir(bilinen)
+        finally:
+            self._kapat()
+
+    def _getir(self, bilinen: set):
         ham, gorulen = [], set()
         for sayfa in range(MAKS_SAYFA):
             ads = self._liste(sayfa * SAYFA_BOYUTU)
