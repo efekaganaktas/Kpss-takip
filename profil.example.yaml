@@ -9,6 +9,9 @@ yas: 22
 cinsiyet: erkek
 askerlik: tecilli
 ehliyet: [B]
+mezun: true            # ön lisansı bitirdiysen true (örgün öğrenci kaydı olmamalı şartı için)
+sertifikalar: []       # varsa yaz; boşsa sertifika isteyen kadrolar elenir
+deneyim_yil: 0         # çalışma deneyimin (yıl); 0 ise deneyim isteyen kadrolar elenir
 il_tercih: [Trabzon]      # bildirimde öne çıkar; tüm iller takip edilir
 
 # Başlıkta/özette bunlardan biri geçerse ilan ilgi alanına girer (küçük harf, Türkçe)
