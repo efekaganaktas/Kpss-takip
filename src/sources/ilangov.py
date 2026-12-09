@@ -14,7 +14,7 @@ from bs4 import BeautifulSoup
 
 from ..config import tr_lower
 from .. import sartlar
-from ..models import Ilan, make_id
+from ..models import METIN_SURUMU, Ilan, make_id
 from .base import HEADERS, Kaynak, KaynakHatasi
 
 SITE = "https://www.ilan.gov.tr"
@@ -22,7 +22,7 @@ API = SITE + "/api/api/services/app"
 SAYFA_BOYUTU = 12
 MAKS_SAYFA = 20          # en fazla 240 ilan taranır (kategori ~150 ilan)
 OZET_UZUNLUK = 1500
-METIN_UZUNLUK = 12000
+METIN_UZUNLUK = 25000
 
 YASAK_BASLIK = {"host", "content-length", "cookie", "user-agent", "origin", "referer",
                 "accept-encoding", "connection"}
@@ -181,6 +181,7 @@ class IlanGov(Kaynak):
         html = d.get("content") or ""
         metin = _metne_cevir(html)
         ilan.metin = metin[:METIN_UZUNLUK]
+        ilan.metin_surumu = METIN_SURUMU
         ilan.ozet = metin[:OZET_UZUNLUK]
         # son başvuru: önce yapısal alan, yoksa metinden (mantık kontrolüyle)
         for f in d.get("adTypeFilters") or []:

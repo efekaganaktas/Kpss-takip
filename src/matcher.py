@@ -1,10 +1,12 @@
 """Eşleştirici: önce unvan/kategori ilgisi, sonra sartlar.analiz ile şart kontrolü."""
+import re
+
 from . import sartlar
 from .config import tr_lower
 
-KURAL_SURUMU = 2   # kurallar değişince artır: tüm kayıtlı ilanlar sessizce yeniden değerlendirilir
+KURAL_SURUMU = 3   # kurallar değişince artır: tüm kayıtlı ilanlar sessizce yeniden değerlendirilir
 
-VARSAYILAN_HARIC = ["danışmanlık hizmet", "uzman erbaş", "uzman çavuş", "sınav duyurusu", "iptal ilanı"]
+VARSAYILAN_HARIC = ["danışmanlık hizmet", "uzman erbaş", "uzman çavuş", "sınav duyurusu", "iptal ilanı", "düzeltme ilanı"]
 VARSAYILAN_KATEGORILER = ["mahalli idareler", "ilk defa atanacak", "bilişim personeli",
                           "sözleşmeli personel", "kpss b"]
 
@@ -35,7 +37,10 @@ def siniflandir(ilan, profil: dict) -> None:
         return
 
     # 3) şart analizi
-    sonuc = sartlar.analiz(metin, profil)
+    # başlıkta belirli bir unvan yoksa ('... Sözleşmeli Personel Alım İlanı') ilan çok pozisyonlu olabilir
+    genel_baslik = bool(re.search(r"sözleşmeli personel|personel alım|personel ilan", tr_lower(ilan.baslik))) and not \
+        re.search(r"bilişim|tekniker|restorat|zabıta|memur|işletmen|programcı|teknisyen", tr_lower(ilan.baslik))
+    sonuc = sartlar.analiz(metin, profil, genel_baslik)
     ilan.karsilanan = [f"İlgi alanı: {eslesen}"] + sonuc["karsilanan"]
     ilan.kontrol = list(sonuc["kontrol"])
     ilan.karsilanmayan = sonuc["karsilanmayan"]

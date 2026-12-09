@@ -5,6 +5,7 @@ from zoneinfo import ZoneInfo
 
 from . import telegram
 from .config import load_profile
+from .models import METIN_SURUMU
 from .matcher import KURAL_SURUMU, siniflandir
 from .sources import KAYNAKLAR
 from .storage import load_db, save_db, load_durum, save_durum
@@ -53,7 +54,7 @@ def calistir() -> None:
     for kaynak in KAYNAKLAR:
         onceki_ok = durum["kaynaklar"].get(kaynak.ad, {}).get("ok", True)
         try:
-            ilanlar = kaynak.getir({k for k, v in db.items() if v.metin})
+            ilanlar = kaynak.getir({k for k, v in db.items() if v.metin and v.metin_surumu >= METIN_SURUMU})
             durum["kaynaklar"][kaynak.ad] = {"ok": True, "sayi": len(ilanlar)}
         except Exception as e:  # tek kaynak bozulsa diğerleri sürsün
             durum["kaynaklar"][kaynak.ad] = {"ok": False, "hata": str(e)[:300]}
@@ -68,8 +69,8 @@ def calistir() -> None:
                 i.bildirildi = ilk_calisma
                 db[i.id] = i
                 yeni += 1
-            elif not mevcut.metin and i.metin:          # eski kayıt: tam metinle zenginleştir
-                for alan in ("metin", "ozet", "son_basvuru", "basvuru_kanali", "basvuru_url"):
+            elif mevcut.metin_surumu < METIN_SURUMU and i.metin:   # eski kayıt: güncel metinle zenginleştir
+                for alan in ("metin", "metin_surumu", "ozet", "son_basvuru", "basvuru_kanali", "basvuru_url"):
                     setattr(mevcut, alan, getattr(i, alan))
                 yeniden = True
 

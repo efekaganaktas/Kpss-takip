@@ -2,6 +2,9 @@ import hashlib
 from dataclasses import dataclass, field
 
 
+METIN_SURUMU = 2   # ilan metninin nasıl alındığı değişince artır: eski kayıtların metni yeniden çekilir
+
+
 def make_id(kaynak: str, anahtar: str) -> str:
     return hashlib.sha1(f"{kaynak}|{anahtar}".encode("utf-8")).hexdigest()[:16]
 
@@ -21,6 +24,7 @@ class Ilan:
     yayin_tarihi: str = ""
     ozet: str = ""
     metin: str = ""                # ilanın tam metni (şart ayrıştırma için)
+    metin_surumu: int = 0
     durum: str = "kontrol"         # uygun | kontrol | uygun_degil
     karsilanan: list = field(default_factory=list)
     kontrol: list = field(default_factory=list)
