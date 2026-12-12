@@ -6,12 +6,66 @@ from .config import tr_lower
 
 KURAL_SURUMU = 3   # kurallar değişince artır: tüm kayıtlı ilanlar sessizce yeniden değerlendirilir
 
-VARSAYILAN_HARIC = ["danışmanlık hizmet", "uzman erbaş", "uzman çavuş", "sınav duyurusu", "iptal ilanı", "düzeltme ilanı"]
+VARSAYILAN_HARIC = ["şoför", "danışmanlık hizmet", "uzman erbaş", "uzman çavuş", "sınav duyurusu", "iptal ilanı", "düzeltme ilanı"]
 VARSAYILAN_KATEGORILER = ["mahalli idareler", "ilk defa atanacak", "bilişim personeli",
                           "sözleşmeli personel", "kpss b"]
 
 
+KK_HARIC = ["uzman yardımcı", "müfettiş", "uzman personel", "alan uzmanı", "uzmanı alım", "pilot", "yurt dışı",
+            "yurtdışı", "sözlü sınav", "sınav sonuç", "mülakat", "giriş sınavı", "yarışma sınav", "proje bazlı"]
+OSYM_ILGILI = re.compile(r"kpss|kamu personel|sözleşmeli bilişim|bilişim personeli|zabıt kâtib|zabıt katib|memur|kadro")
+OSYM_EYLEM = re.compile(r"tercih|kılavuz|başvuru|kadro|pozisyon|yerleştirme|ilan|duyuru")
+OSYM_ELE = re.compile(r"e-?kpss|sonuç|cevap|soru kitapçığı|sıralama|dilekçe|ücret|branş|ortaöğretim|yükseköğretim programları|ales|yds|tus|dus|yks|kaymakam")
+
+
+def _osym(ilan, profil: dict) -> None:
+    t = tr_lower(ilan.baslik)
+    ilan.karsilanan, ilan.kontrol, ilan.karsilanmayan = [], [], []
+    lisans_basvurusu = "kpss" in t and "başvuru" in t and "lisans" in t and not re.search(r"ön\s?lisans|önlisans", t)
+    if OSYM_ILGILI.search(t) and OSYM_EYLEM.search(t) and not OSYM_ELE.search(t) and not lisans_basvurusu:
+        ilan.durum = "kontrol"
+        ilan.karsilanan = ["ÖSYM KPSS / kamu personel duyurusu"]
+        ilan.kontrol = ["Duyuruyu aç: tercih kılavuzundaki kadroları kendi puanın, bölümün ve şartlarınla kıyasla"]
+    else:
+        ilan.durum = "uygun_degil"
+        ilan.karsilanmayan = ["ÖSYM duyurusu, KPSS/kamu personel alımıyla ilgili görünmüyor"]
+
+
+def _kariyer_kapisi(ilan, profil: dict) -> None:
+    baslik_kat = tr_lower(f"{ilan.baslik} {ilan.kategori}")
+    # "KURUM ADI - İLAN BAŞLIĞI": eleme yalnızca ilan kısmına bakar ('Hakimler ve Savcılar Kurulu' 'hakim' sayılmasın)
+    ilan_kismi = tr_lower(ilan.baslik.split(" - ", 1)[1] if " - " in ilan.baslik else ilan.baslik)
+    ilan_kismi = f"{ilan_kismi} {tr_lower(ilan.kategori)}"
+    ilan.karsilanan, ilan.kontrol, ilan.karsilanmayan = [], [], []
+    if "a grubu memur" in tr_lower(ilan.kategori):
+        ilan.durum = "uygun_degil"
+        ilan.karsilanmayan = ["A Grubu memur kadrosu (lisans ve üzeri gerekir)"]
+        return
+    for k in KK_HARIC + list(profil.get("haric_anahtar_kelimeler", [])) + VARSAYILAN_HARIC:
+        if tr_lower(k) in ilan_kismi:
+            ilan.durum = "uygun_degil"
+            ilan.karsilanmayan = [f"Unvan ilgi alanı dışı ({k})"]
+            return
+    unvanlar = [tr_lower(x) for x in profil.get("unvan_anahtar_kelimeler", [])]
+    eslesen = next((k for k in unvanlar if k in baslik_kat), None)
+    if not eslesen and "b grubu memur" in baslik_kat:
+        eslesen = "b grubu memur"
+    if not eslesen:
+        ilan.durum = "uygun_degil"
+        ilan.karsilanmayan = ["Unvan/kategori ilgi alanınla eşleşmiyor"]
+        return
+    ilan.durum = "kontrol"
+    ilan.karsilanan = [f"İlgi alanı: {eslesen}"]
+    if "bilişim" in baslik_kat:
+        ilan.karsilanan.append("Bilişim personeli ilanı (bölümünle ilgili olabilir)")
+    ilan.kontrol = ["İlan metni görsel olarak yayınlanıyor; yaş, puan, bölüm, deneyim şartlarını ilan sayfasından oku"]
+
+
 def siniflandir(ilan, profil: dict) -> None:
+    if ilan.kaynak == "osym":
+        return _osym(ilan, profil)
+    if ilan.kaynak == "kariyerkapisi":
+        return _kariyer_kapisi(ilan, profil)
     baslik_kat = tr_lower(f"{ilan.baslik} {ilan.kategori}")
     metin = ilan.metin or ilan.ozet
     tum = tr_lower(f"{baslik_kat} {metin}")

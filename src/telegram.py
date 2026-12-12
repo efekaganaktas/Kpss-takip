@@ -41,6 +41,8 @@ def _e(s: str) -> str:
 
 
 def ilan_mesaji(i, baslik_oneki: str = "🆕 Yeni ilan") -> tuple[str, list[tuple[str, str]]]:
+    if i.kaynak == "osym" and baslik_oneki == "🆕 Yeni ilan":
+        baslik_oneki = "📢 ÖSYM duyurusu"
     simge = {"uygun": "✅", "kontrol": "⚠️", "uygun_degil": "❌"}.get(i.durum, "")
     satirlar = [f"{baslik_oneki} {simge}", f"<b>{_e(i.baslik)}</b>"]
     if i.kurum:

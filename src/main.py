@@ -5,14 +5,16 @@ from zoneinfo import ZoneInfo
 
 from . import telegram
 from .config import load_profile
-from .models import METIN_SURUMU
 from .matcher import KURAL_SURUMU, siniflandir
+from .models import METIN_SURUMU
 from .sources import KAYNAKLAR
 from .storage import load_db, save_db, load_durum, save_durum
+from .tekrar import ikiz_bul
 
 TR = ZoneInfo("Europe/Istanbul")
 GUNLUK_LIMIT = 20
 OZET_LIMITI = 25
+KAYNAK_ADI = {"ilangov": "ilan.gov.tr", "kariyerkapisi": "Kariyer Kapısı", "osym": "ÖSYM duyuruları"}
 
 
 def suresi_dolmus(i, bugun: dt.date) -> bool:
@@ -20,6 +22,16 @@ def suresi_dolmus(i, bugun: dt.date) -> bool:
         return bool(i.son_basvuru) and dt.date.fromisoformat(i.son_basvuru) < bugun
     except ValueError:
         return False
+
+
+def taze(i, bugun: dt.date, gun: int = 60) -> bool:
+    """Son başvurusu belli değilse yayın tarihi yakın olanlar 'güncel' sayılır."""
+    if i.son_basvuru:
+        return not suresi_dolmus(i, bugun)
+    try:
+        return (bugun - dt.date.fromisoformat(i.yayin_tarihi)).days <= gun
+    except ValueError:
+        return True
 
 
 def hatirlatmalar(db, bugun: dt.date):
@@ -40,19 +52,41 @@ def siralama(i):
     return (i.durum != "uygun", not any("⭐" in x for x in i.karsilanan), i.son_basvuru or "9999")
 
 
+def degerlendir(i, profil, db) -> None:
+    """Sınıflandırır; Kariyer Kapısı ilanı ilan.gov.tr'de de varsa ikizinin sonucunu kullanır."""
+    siniflandir(i, profil)
+    i.tekrar_of = ""
+    if i.kaynak == "kariyerkapisi" and i.durum != "uygun_degil":
+        ikiz = ikiz_bul(i, db)
+        if ikiz:
+            i.tekrar_of = ikiz.id
+            if ikiz.durum == "uygun_degil":
+                i.durum = "uygun_degil"
+                i.karsilanan = []
+                i.kontrol = []
+                i.karsilanmayan = ["ilan.gov.tr'deki aynı ilan elendi: " + (ikiz.karsilanmayan[0] if ikiz.karsilanmayan else "şartlar uymuyor")]
+            else:
+                i.karsilanan.append("Aynı ilan ilan.gov.tr'de de var, orada ayrıntılı değerlendirildi")
+                i.bildirildi = True
+
+
 def calistir() -> None:
     profil = load_profile()
     db = load_db()
     durum = load_durum()
     ilk_calisma = not durum.get("kurulum_tamam")
+    if "tohumlanan" not in durum:                       # eski kurulumlarda yalnızca ilan.gov.tr vardı
+        durum["tohumlanan"] = ["ilangov"] if durum.get("kurulum_tamam") else []
     simdi = dt.datetime.now(TR)
     bugun = simdi.date()
     onceki = set(db)                                   # bu çalışmadan önce kayıtlı ilanlar
     yeniden = durum.get("kural_surumu") != KURAL_SURUMU
     yeni = 0
+    yeni_kaynak_idler: dict[str, list] = {}            # ilk kez taranan kaynak -> eklenen ilan id'leri
 
     for kaynak in KAYNAKLAR:
         onceki_ok = durum["kaynaklar"].get(kaynak.ad, {}).get("ok", True)
+        tohumlu = kaynak.ad in durum["tohumlanan"]
         try:
             ilanlar = kaynak.getir({k for k, v in db.items() if v.metin and v.metin_surumu >= METIN_SURUMU})
             durum["kaynaklar"][kaynak.ad] = {"ok": True, "sayi": len(ilanlar)}
@@ -64,22 +98,27 @@ def calistir() -> None:
         for i in ilanlar:
             mevcut = db.get(i.id)
             if mevcut is None:
-                siniflandir(i, profil)
+                degerlendir(i, profil, db)
                 i.ilk_gorulme = simdi.isoformat(timespec="seconds")
-                i.bildirildi = ilk_calisma
+                if ilk_calisma or not tohumlu:
+                    i.bildirildi = True                 # ilk taramada mevcut ilanlar sessizce kaydedilir
                 db[i.id] = i
                 yeni += 1
+                if not tohumlu:
+                    yeni_kaynak_idler.setdefault(kaynak.ad, []).append(i.id)
             elif mevcut.metin_surumu < METIN_SURUMU and i.metin:   # eski kayıt: güncel metinle zenginleştir
                 for alan in ("metin", "metin_surumu", "ozet", "son_basvuru", "basvuru_kanali", "basvuru_url"):
                     setattr(mevcut, alan, getattr(i, alan))
                 yeniden = True
+        if not tohumlu:
+            durum["tohumlanan"].append(kaynak.ad)
 
     herhangi_ok = any(v.get("ok") for v in durum["kaynaklar"].values())
 
     if yeniden and herhangi_ok:                        # kurallar/metin değişti: hepsini sessizce yeniden değerlendir
         for i in db.values():
             if i.id in onceki:
-                siniflandir(i, profil)
+                degerlendir(i, profil, db)
 
     if ilk_calisma and not herhangi_ok:
         pass  # hiçbir kaynak çalışmadı; sonraki çalışmada tekrar dene
@@ -89,7 +128,7 @@ def calistir() -> None:
     else:
         if yeniden and herhangi_ok:                    # tek seferlik: şu an açık ve uygun görünenler
             acik = sorted([i for i in db.values() if i.id in onceki and i.durum != "uygun_degil"
-                           and not suresi_dolmus(i, bugun)], key=siralama)
+                           and not suresi_dolmus(i, bugun) and i.kaynak == "ilangov"], key=siralama)
             baslik = (f"🔄 <b>Şart kontrolü devreye girdi.</b> Şu an açık ve sana uygun görünen "
                       f"{len(acik)} ilan" + (f" (ilk {OZET_LIMITI} gösteriliyor)" if len(acik) > OZET_LIMITI else "") + ":")
             if acik:
@@ -101,6 +140,20 @@ def calistir() -> None:
             for i in db.values():
                 if i.id in onceki:
                     i.bildirildi = True                # eski ilanlar tek tek tekrar gelmesin
+
+        # ilk kez taranan yeni kaynaklar: tek özet mesajı
+        for ad, idler in yeni_kaynak_idler.items():
+            liste = sorted([db[k] for k in idler if db[k].durum != "uygun_degil" and not db[k].tekrar_of
+                            and taze(db[k], bugun)], key=siralama)
+            baslik = (f"🆕 <b>Yeni kaynak eklendi: {KAYNAK_ADI.get(ad, ad)}.</b> Şu an güncel ve ilgili görünen "
+                      f"{len(liste)} kayıt" + (f" (ilk {OZET_LIMITI})" if len(liste) > OZET_LIMITI else "") + ":")
+            if liste:
+                for m in telegram.ozet_mesajlari(liste[:OZET_LIMITI], baslik):
+                    telegram.gonder(m)
+                    baslik = ""
+            else:
+                telegram.gonder(f"🆕 Yeni kaynak eklendi: {KAYNAK_ADI.get(ad, ad)}. Şu an ilgili görünen kayıt yok, "
+                                "yeni çıkanları bildireceğim.")
 
         bekleyen = [i for i in db.values() if i.durum != "uygun_degil" and not i.bildirildi]
         for i in sorted(bekleyen, key=siralama)[:GUNLUK_LIMIT]:

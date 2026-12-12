@@ -25,6 +25,8 @@ class Ilan:
     ozet: str = ""
     metin: str = ""                # ilanın tam metni (şart ayrıştırma için)
     metin_surumu: int = 0
+    gorsel: str = ""               # ilan metni görselse görsel adresi
+    tekrar_of: str = ""            # başka kaynakta aynı ilan varsa onun id'si
     durum: str = "kontrol"         # uygun | kontrol | uygun_degil
     karsilanan: list = field(default_factory=list)
     kontrol: list = field(default_factory=list)
