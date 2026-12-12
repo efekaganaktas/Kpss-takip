@@ -3,9 +3,22 @@
   "ilangov": {
    "ok": true,
    "sayi": 153
+  },
+  "kariyerkapisi": {
+   "ok": true,
+   "sayi": 39
+  },
+  "osym": {
+   "ok": true,
+   "sayi": 509
   }
  },
- "son_calisma": "2026-12-12T23:32:06+03:00",
+ "son_calisma": "2026-12-12T23:43:48+03:00",
  "kurulum_tamam": true,
- "kural_surumu": 3
+ "kural_surumu": 3,
+ "tohumlanan": [
+  "ilangov",
+  "kariyerkapisi",
+  "osym"
+ ]
 }
