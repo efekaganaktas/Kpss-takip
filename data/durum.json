@@ -2,7 +2,7 @@
  "kaynaklar": {
   "ilangov": {
    "ok": true,
-   "sayi": 166
+   "sayi": 159
   },
   "kariyerkapisi": {
    "ok": true,
@@ -13,7 +13,7 @@
    "sayi": 509
   }
  },
- "son_calisma": "2026-12-16T18:52:55+03:00",
+ "son_calisma": "2026-12-17T02:23:12+03:00",
  "kurulum_tamam": true,
  "kural_surumu": 3,
  "tohumlanan": [
