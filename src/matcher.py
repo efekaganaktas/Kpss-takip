@@ -4,7 +4,7 @@ import re
 from . import sartlar
 from .config import tr_lower
 
-KURAL_SURUMU = 3   # kurallar değişince artır: tüm kayıtlı ilanlar sessizce yeniden değerlendirilir
+KURAL_SURUMU = 4   # kurallar değişince artır: tüm kayıtlı ilanlar sessizce yeniden değerlendirilir
 
 VARSAYILAN_HARIC = ["şoför", "danışmanlık hizmet", "uzman erbaş", "uzman çavuş", "sınav duyurusu", "iptal ilanı", "düzeltme ilanı"]
 VARSAYILAN_KATEGORILER = ["mahalli idareler", "ilk defa atanacak", "bilişim personeli",
@@ -15,7 +15,7 @@ KK_HARIC = ["uzman yardımcı", "müfettiş", "uzman personel", "alan uzmanı", 
             "yurtdışı", "sözlü sınav", "sınav sonuç", "mülakat", "giriş sınavı", "yarışma sınav", "proje bazlı"]
 OSYM_ILGILI = re.compile(r"kpss|kamu personel|sözleşmeli bilişim|bilişim personeli|zabıt kâtib|zabıt katib|memur|kadro")
 OSYM_EYLEM = re.compile(r"tercih|kılavuz|başvuru|kadro|pozisyon|yerleştirme|ilan|duyuru")
-OSYM_ELE = re.compile(r"e-?kpss|sonuç|cevap|soru kitapçığı|sıralama|dilekçe|ücret|branş|ortaöğretim|yükseköğretim programları|ales|yds|tus|dus|yks|kaymakam")
+OSYM_ELE = re.compile(r"e-?kpss|dhbt|din hizmetleri alan bilgisi|sonuç|cevap|soru kitapçığı|sıralama|dilekçe|ücret|branş|ortaöğretim|yükseköğretim programları|ales|yds|tus|dus|yks|kaymakam")
 
 
 def _osym(ilan, profil: dict) -> None:
@@ -100,6 +100,8 @@ def siniflandir(ilan, profil: dict) -> None:
     ilan.karsilanmayan = sonuc["karsilanmayan"]
     if not ilan.metin:
         ilan.kontrol.append("İlan metni tam alınamadı, linkten oku")
+    elif len(ilan.metin) >= 25000:
+        ilan.kontrol.append("İlan metni uzunluk sınırında kesilmiş olabilir; kalan şartları ilandan doğrula")
 
     for il in profil.get("il_tercih", []):
         if tr_lower(il) in tr_lower(f"{ilan.il} {ilan.kurum}"):

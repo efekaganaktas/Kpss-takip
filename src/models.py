@@ -33,5 +33,6 @@ class Ilan:
     karsilanmayan: list = field(default_factory=list)
     ilk_gorulme: str = ""
     bildirildi: bool = False
+    telegram_mesaj_id: int | None = None  # Yalnızca doğrudan gönderim başarılıysa
     hatirlatma_3: bool = False
     hatirlatma_1: bool = False

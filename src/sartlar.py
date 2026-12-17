@@ -105,14 +105,14 @@ def _anma_mi(t: str, ms: list, i: int) -> bool:
 
 def _taban_hemen(t: str, e: int, sinir: int):
     """Puan türünün hemen ardından gelen taban puan: 'P93 70', 'P93 En az 60 puan', 'puan türünden 50 ve üzeri'."""
-    m = re.match(r"\s*\)?\s*(?:puan türünden|puan türü|puanından|puanı)?\s*(?:en az\s*|asgari\s*)?(?:\()?(\d{2,3}(?:[.,]\d)?)(?![\d])", t[e:min(sinir, e + 80)])
+    m = re.match(r"\s*\)?\s*(?:puan türünden|puan türü|puanından|puanı)?\s*(?:en az\s*|asgari\s*)?(?:\()?(\d{2,3}(?:[.,]\d{1,3})?)(?!\d|[.,]\d)", t[e:min(sinir, e + 80)])
     return _sayi(m.group(1)) if m else None
 
 
 def _taban_genel(t: str):
     """Metinde 'en az 60 puan', 'asgari 70 (yetmiş)', 'en az altmış (60) puan' gibi ifadelerden en küçük taban."""
     aday = []
-    for m in re.finditer(r"(?:en az|asgari|taban puan\w*)\s*(?:[^\d.]{0,40}?)(?:\()?(\d{2,3})(?![\d])", t):
+    for m in re.finditer(r"(?:en az|asgari|taban puan\w*)\s*(?:[^\d.]{0,40}?)(?:\()?(\d{2,3}(?:[.,]\d{1,3})?)(?!\d|[.,]\d)", t):
         v = _sayi(m.group(1))
         if v and re.search(r"puan|kpss", t[m.start(): m.end() + 40]):
             aday.append(v)
@@ -180,6 +180,8 @@ def _bolum(bt: str, onlisans: bool):
         return "bizim"
     if re.search(r"herhangi bir\s+(ön\s?lisans|önlisans|bölüm|program|yükseköğretim)|(bölüm|program)\s+(şartı|ayrımı)\s+(aranmaz|yoktur)|(ön\s?lisans|önlisans)\s+(mezunu|mezunları)\s+olmak", bt):
         return "genel"
+    if onlisans and re.search(r"program(?:larından|ından) birinden mezun|programından mezun|bölümlerinden birinden mezun", bt):
+        return "liste"
     if re.search(r"bilgisayar|bilişim", bt):
         return "benzer"
     if onlisans:
@@ -188,10 +190,8 @@ def _bolum(bt: str, onlisans: bool):
 
 
 def _blok_degerlendir(orig: str, bt: str, onceki_pencere: str, taban, profil: dict, puan: float, ehliyetler: set,
-                      genis: bool = False, baslik: str = ""):
+                      genis: bool = False, baslik: str = "", kadro_kodu: str = ""):
     k, c, r = [], [], []
-    onlisans = any(x in bt for x in ONLISANS)
-
     # taban puan
     if taban is None:
         c.append("Taban puan okunamadı")
@@ -200,8 +200,11 @@ def _blok_degerlendir(orig: str, bt: str, onceki_pencere: str, taban, profil: di
     else:
         k.append(f"Taban puan {taban:g} (sende {puan:g})")
 
-    # bölüm
-    b = _bolum(bt, onlisans)
+    # Bölüm adı tercihlerde veya komşu satırda geçiyorsa mezuniyet şartı sayılmaz.
+    zorunlu, _, tercihler = bt.partition("tercih sebebi:")
+    b = _bolum(zorunlu, any(x in zorunlu for x in ONLISANS))
+    if kadro_kodu and b == "benzer" and re.search(r"programından birinden mezun|programlarından birinden mezun", zorunlu):
+        b = "liste"
     if b == "bizim":
         k.append("Bilgisayar Programcılığı bölümü kadroda geçiyor")
     elif b == "genel":
@@ -223,32 +226,36 @@ def _blok_degerlendir(orig: str, bt: str, onceki_pencere: str, taban, profil: di
         r.append("Yalnızca kadın adaylar")
 
     # deneyim / sertifika / belge (sende yok)
-    def tara(kaliplar, ad):
+    def tara(kaliplar, ad, mevcut):
         for kalip in kaliplar:
-            m = re.search(kalip, bt)
-            if m:
-                cevre = bt[max(0, m.start() - 80): m.end() + 80]
-                parca = orig[m.start(): m.end() + 40].strip()
-                if TERCIH.search(cevre):
-                    c.append(f"{ad} tercih sebebi olarak geçiyor ({parca[:50]})")
-                elif genis:
-                    c.append(f"{ad} şartı bazı pozisyonlarda geçiyor, kendi pozisyonunu kontrol et ({parca[:40]})")
-                else:
-                    r.append(f"{ad} şartı var ({parca[:50]})")
-                return
-    if not profil.get("sertifikalar"):
-        tara(SERTIFIKA, "Sertifika/belge")
-    if not profil.get("deneyim_yil"):
-        tara(DENEYIM, "Çalışma deneyimi")
+            for m in re.finditer(kalip, zorunlu):
+                madde = re.split(r";|\n|(?<!\d)\.\s|(?<!\w)[a-zçğıöşü]\)\s", zorunlu[:m.start()])[-1]
+                parca = zorunlu[m.start():m.end()+95].split(";")[0]
+                aciklama = (madde.rsplit(" - ", 1)[-1].strip() + " " + parca).strip()
+                if re.search(r"tercihen|tercih sebebi|avantaj", madde + parca):
+                    continue
+                kesin = re.search(r"sahibi olmak|sahip olmak|belgelemek|zorunlu|şarttır|gerekmektedir|ibraz", parca)
+                if kesin and mevcut == [] and not genis:
+                    r.append(f"{ad} zorunlu ({aciklama[:110]})")
+                    return
+                if kesin or ad == "Çalışma deneyimi":
+                    c.append(f"{ad} şartını kontrol et ({parca[:70]})")
+                    return
+    tara(SERTIFIKA, "Sertifika/belge", profil.get("sertifikalar"))
+    sure = profil.get("deneyim_yil")
+    if sure is None or float(sure) == 0:
+        tara(DENEYIM, "Çalışma deneyimi", [] if sure is not None else None)
 
     # ehliyet
-    harfler = set(re.findall(r"(?<![a-zçğıöşü0-9])([a-g])\)?\s*sınıf", bt))
-    for a, b2 in re.findall(r"(?<![a-zçğıöşü0-9])([a-g])\)?\s*(?:ve|veya|,|/)\s*\(?([a-g])\)?\s*sınıf", bt):
+    harfler = set(re.findall(r"(?<![a-zçğıöşü0-9])([a-g])\)?\s*sınıf", zorunlu))
+    for a, b2 in re.findall(r"(?<![a-zçğıöşü0-9])([a-g])\)?\s*(?:ve|veya|,|/)\s*\(?([a-g])\)?\s*sınıf", zorunlu):
         harfler |= {a, b2}
-    if harfler and re.search(r"sürücü|ehliyet", bt):
+    if tercihler and re.search(r"ehliyet|sürücü belgesi", tercihler):
+        k.append("Ehliyet tercih sebebi; zorunlu şart değil")
+    if harfler and re.search(r"sürücü|ehliyet", zorunlu):
         if harfler & ehliyetler:
             k.append("Sürücü belgesi şartı karşılanıyor")
-            if re.search(r"\d+\s*yıl\w*\s+(?:\w+\s+){0,3}sahip", bt):
+            if re.search(r"\d+\s*yıl\w*\s+(?:\w+\s+){0,3}sahip", zorunlu):
                 c.append("Sürücü belgesine kaç yıldır sahip olman gerektiği şartı var, kontrol et")
         elif genis:
             c.append("Bazı pozisyonlarda " + "/".join(x.upper() for x in sorted(harfler)) + " sınıfı sürücü belgesi isteniyor")
@@ -259,7 +266,7 @@ def _blok_degerlendir(orig: str, bt: str, onceki_pencere: str, taban, profil: di
     if re.search(r"(örgün|aktif)[^.]{0,80}öğrenci[^.]{0,60}(bulunmamak|olmamak)", bt) and not profil.get("mezun"):
         c.append("Örgün öğrenci kaydı olmamalı, mezun olduğunu teyit et")
 
-    ad = _kadro_adi(orig, baslik)
+    ad = f"{baslik.strip()} ({kadro_kodu})" if kadro_kodu else _kadro_adi(orig, baslik)
     return {"k": k, "c": c, "r": r, "ad": ad, "taban": taban, "bolum": b,
             "ok": not r and not c and taban is not None and b in ("bizim", "genel")}
 
@@ -269,9 +276,14 @@ def analiz(metin: str, profil: dict, genel_baslik: bool = False) -> dict:
     k, c, r = [], [], []           # karşılanan, kontrol, karşılanmayan
     kpss = profil.get("kpss", {})
     tur = int(re.sub(r"\D", "", str(kpss.get("tur", "93"))) or 93)
-    puan = float(kpss.get("puan", 0))
+    puan = float(str(kpss.get("puan", 0)).replace(",", "."))
     yas = int(profil.get("yas", 0) or 0)
     ehliyetler = {str(x).lower() for x in profil.get("ehliyet", [])}
+
+    lisans = re.search(r"(?:dört|4)\s+yıllık.{0,1100}?(?:mezun olmak|mezunu olmak)", t, re.S)
+    onlisans = re.search(r"ön\s*lisans|meslek yüksekokul|(?:iki|2) yıllık", t)
+    if str(profil.get("ogrenim", "")).lower() in ("onlisans", "önlisans", "ön lisans") and lisans and not onlisans:
+        return {"karsilanan": [], "kontrol": [], "karsilanmayan": ["İlan dört yıllık mezuniyet istiyor"], "pozitif": False}
 
     # --- ilan geneli: yaş, askerlik ---
     maks = [int(x) for x in re.findall(r"(\d{2})\s*yaş\w*\s*(?:gün\w*\s*)?(?:doldurmamış|aşmamış|geçirmemiş|bitirmemiş|almamış)", t)]
@@ -310,7 +322,22 @@ def analiz(metin: str, profil: dict, genel_baslik: bool = False) -> dict:
     bizim_spec = [x for x in specs if x[2] == tur]
     sonuclar = []
 
-    if specs and not bizim_spec:
+    satirlar = list(re.finditer(r"kpssp(\d{1,3})\s+([^;]{1,170}?)\s+\(kod\.?\s*([0-9]+[a-zçğıöşü])\)", t))
+    if satirlar:
+        # TPAO tablosu: KPSS türü, unvan, kadro kodu ve şartlar aynı satırda.
+        for idx, m in enumerate(satirlar):
+            if int(m.group(1)) != tur:
+                continue
+            son = satirlar[idx+1].start() if idx+1 < len(satirlar) else len(t)
+            ham = metin[m.end():son]
+            ham = re.split(r"\s+\d{1,2}\s+KAMU\s|ALIMLARDA UYGULANACAK USUL", ham, maxsplit=1, flags=re.I)[0]
+            bt = tr_lower(ham)
+            sonuclar.append(_blok_degerlendir(ham, bt, "", _taban_genel(bt.split("tercih sebebi:")[0]),
+                                              profil, puan, ehliyetler, baslik=metin[m.start(2):m.end(2)],
+                                              kadro_kodu=metin[m.start(3):m.end(3)]))
+        if not sonuclar:
+            r.append(f"İlan tablosunda P{tur} kadrosu yok")
+    elif specs and not bizim_spec:
         r.append("İlandaki kadrolar: " + ", ".join(f"P{n}" for n in sorted({x[2] for x in specs})) +
                  f" (ön lisans P{tur} kadrosu yok)")
     elif bizim_spec:
@@ -321,8 +348,7 @@ def analiz(metin: str, profil: dict, genel_baslik: bool = False) -> dict:
             if tb is None:
                 tb = _taban_genel(t[e_:sonraki])
             tabanlar.append(tb)
-        bulunan = [x for x in tabanlar if x is not None]
-        ortak = min(bulunan) if bulunan else _taban_genel(t)      # bloğun kendi taban puanı yoksa ilanın genel şartı
+        ortak = _taban_genel(t) if len(specs) == 1 else None  # bir kadronun puanını diğerine aktarma
         tek = len(specs) == 1
         for (bas, son, s_, e_, duzen, sonraki, baslik), tb in zip(bloklar, tabanlar):
             if tek:
@@ -347,11 +373,9 @@ def analiz(metin: str, profil: dict, genel_baslik: bool = False) -> dict:
             en = sorted(oks or olasi, key=sirala, reverse=True)[0]
             pozitif = bool(oks)
             if en["ad"]:
-                k.insert(0, f"Uygun kadro: {en['ad']}")
+                k.insert(0, f"{'Uygun kadro' if en['ok'] else 'İncelenecek kadro'}: {en['ad']}")
             k += en["k"]
             c += en["c"]
-            if len(sonuclar) > 1:
-                c.append(f"İlanda {len(sonuclar)} ön lisans kadrosu var; yukarıdaki en uygun olanı")
         else:
             gorulen = []
             for b in sonuclar:

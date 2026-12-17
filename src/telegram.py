@@ -14,7 +14,7 @@ def _kimlik():
     return token, chat
 
 
-def gonder(metin: str, butonlar: list[tuple[str, str]] | None = None) -> None:
+def gonder(metin: str, butonlar: list[tuple[str, str]] | None = None) -> int:
     token, chat = _kimlik()
     payload = {
         "chat_id": chat,
@@ -26,7 +26,12 @@ def gonder(metin: str, butonlar: list[tuple[str, str]] | None = None) -> None:
         payload["reply_markup"] = {"inline_keyboard": [[{"text": t, "url": u} for t, u in butonlar if u]]}
     r = requests.post(API.format(token=token), json=payload, timeout=20)
     if not r.ok:
-        raise RuntimeError(f"Telegram hatası {r.status_code}: {r.text[:200]}")
+        raise RuntimeError(f"Telegram hatası {r.status_code}")
+    cevap = r.json()
+    mesaj_id = (cevap.get("result") or {}).get("message_id")
+    if cevap.get("ok") is not True or not isinstance(mesaj_id, int):
+        raise RuntimeError("Telegram gönderimi doğrulanamadı")
+    return mesaj_id
 
 
 def _tarih(iso: str) -> str:
@@ -44,6 +49,8 @@ def ilan_mesaji(i, baslik_oneki: str = "🆕 Yeni ilan") -> tuple[str, list[tupl
     if i.kaynak == "osym" and baslik_oneki == "🆕 Yeni ilan":
         baslik_oneki = "📢 ÖSYM duyurusu"
     simge = {"uygun": "✅", "kontrol": "⚠️", "uygun_degil": "❌"}.get(i.durum, "")
+    if i.durum == "kontrol" and baslik_oneki == "🆕 Yeni ilan":
+        baslik_oneki = "Uygunluk doğrulanmadı"
     satirlar = [f"{baslik_oneki} {simge}", f"<b>{_e(i.baslik)}</b>"]
     if i.kurum:
         satirlar.append(f"🏛 {_e(i.kurum)}")

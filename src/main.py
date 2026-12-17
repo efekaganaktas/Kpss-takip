@@ -4,7 +4,7 @@ import time
 from zoneinfo import ZoneInfo
 
 from . import telegram
-from .config import load_profile
+from .config import load_profile, tr_lower
 from .matcher import KURAL_SURUMU, siniflandir
 from .models import METIN_SURUMU
 from .sources import KAYNAKLAR
@@ -49,7 +49,10 @@ def hatirlatmalar(db, bugun: dt.date):
 
 
 def siralama(i):
-    return (i.durum != "uygun", not any("⭐" in x for x in i.karsilanan), i.son_basvuru or "9999")
+    aday = tr_lower(" ".join([i.baslik, *i.karsilanan]))
+    bilisim = any(k in aday for k in ("bilişim", "programcı", "sistem destekçisi", "bilgisayar işletmeni"))
+    return (i.durum != "uygun", not bilisim, not any("⭐" in x for x in i.karsilanan),
+            i.son_basvuru or "9999")
 
 
 def degerlendir(i, profil, db) -> None:
@@ -126,21 +129,7 @@ def calistir() -> None:
         telegram.gonder(f"✅ Sistem kuruldu. {len(db)} mevcut ilan kaydedildi (bildirim gönderilmedi). "
                         "Bundan sonra yeni ilanlar gelince haber vereceğim.")
     else:
-        if yeniden and herhangi_ok:                    # tek seferlik: şu an açık ve uygun görünenler
-            acik = sorted([i for i in db.values() if i.id in onceki and i.durum != "uygun_degil"
-                           and not suresi_dolmus(i, bugun) and i.kaynak == "ilangov"], key=siralama)
-            baslik = (f"🔄 <b>Şart kontrolü devreye girdi.</b> Şu an açık ve sana uygun görünen "
-                      f"{len(acik)} ilan" + (f" (ilk {OZET_LIMITI} gösteriliyor)" if len(acik) > OZET_LIMITI else "") + ":")
-            if acik:
-                for m in telegram.ozet_mesajlari(acik[:OZET_LIMITI], baslik):
-                    telegram.gonder(m)
-                    baslik = ""
-            else:
-                telegram.gonder("🔄 Şart kontrolü devreye girdi. Şu an açık ve uygun görünen ilan yok.")
-            for i in db.values():
-                if i.id in onceki:
-                    i.bildirildi = True                # eski ilanlar tek tek tekrar gelmesin
-
+        # Kural sürümü geçmiş kayıtları yeniden değerlendirir, ama geçmişi tekrar göndermeyiz.
         # ilk kez taranan yeni kaynaklar: tek özet mesajı
         for ad, idler in yeni_kaynak_idler.items():
             liste = sorted([db[k] for k in idler if db[k].durum != "uygun_degil" and not db[k].tekrar_of
@@ -162,7 +151,7 @@ def calistir() -> None:
                 continue
             try:
                 metin, butonlar = telegram.ilan_mesaji(i)
-                telegram.gonder(metin, butonlar)
+                i.telegram_mesaj_id = telegram.gonder(metin, butonlar)
                 i.bildirildi = True
                 time.sleep(0.6)
             except Exception as e:
