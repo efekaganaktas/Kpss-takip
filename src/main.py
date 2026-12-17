@@ -150,7 +150,7 @@ def calistir() -> None:
                 i.bildirildi = True
                 continue
             try:
-                metin, butonlar = telegram.ilan_mesaji(i)
+                metin, butonlar = telegram.ilan_mesaji(i, profil=profil)
                 i.telegram_mesaj_id = telegram.gonder(metin, butonlar)
                 i.bildirildi = True
                 time.sleep(0.6)
@@ -158,7 +158,7 @@ def calistir() -> None:
                 print("Gönderilemedi, sonraki çalışmada denenecek:", e)
                 break
         for i, baslik, bayrak in list(hatirlatmalar(db, bugun)):
-            metin, butonlar = telegram.ilan_mesaji(i, baslik)
+            metin, butonlar = telegram.ilan_mesaji(i, baslik, profil=profil)
             telegram.gonder(metin, butonlar)
             setattr(i, bayrak, True)
 
