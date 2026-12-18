@@ -7508,6 +7508,37 @@
   "url": "https://osym.gov.tr/2026-yuksekogretim-kurumlari-sinavi-2026yks-degerlendirme-islemleri",
   "yayin_tarihi": "2026-07-01"
  },
+ "50de551938ececa3": {
+  "baslik": "EGE ÜNİVERSİTESİ REKTÖRLÜĞÜ - ÖSYM MERKEZİ YERLEŞTİRME DUYURUSU (SÖZLEŞMELİ PERSONEL ALIMI )",
+  "basvuru_kanali": "Kariyer Kapısı (e-Devlet)",
+  "basvuru_url": "https://kariyerkapisi.gov.tr/IlanDetay?i=f47c1f01-069e-42b9-b3f6-d656c9633777",
+  "bildirildi": true,
+  "durum": "kontrol",
+  "gorsel": "https://kariyerkapisi.gov.tr/UPS/f62bd0ee-6aa6-4141-ae6c-da6e0de2476e.png",
+  "hatirlatma_1": false,
+  "hatirlatma_3": false,
+  "id": "50de551938ececa3",
+  "il": "",
+  "ilk_gorulme": "2026-12-18T21:01:26+03:00",
+  "karsilanan": [
+   "İlgi alanı: sözleşmeli personel"
+  ],
+  "karsilanmayan": [],
+  "kategori": "Merkezi Yerleştirme (ÖSYM)",
+  "kaynak": "kariyerkapisi",
+  "kontrol": [
+   "İlan metni görsel olarak yayınlanıyor; yaş, puan, bölüm, deneyim şartlarını ilan sayfasından oku"
+  ],
+  "kurum": "Ege Üniversitesi Rektörlüğü",
+  "metin": "",
+  "metin_surumu": 2,
+  "ozet": "",
+  "son_basvuru": "",
+  "tekrar_of": "",
+  "telegram_mesaj_id": 40,
+  "url": "https://kariyerkapisi.gov.tr/IlanDetay?i=f47c1f01-069e-42b9-b3f6-d656c9633777",
+  "yayin_tarihi": "2026-12-18"
+ },
  "51cb855b0161eb3e": {
   "baslik": "2026-TUS 2. Dönem Sınavı ile 2026-STS Tıp Doktorluğu 2. Dönem Sınavı: Temel Soru Kitapçıkları ve Cevap Anahtarları Yayımlandı",
   "basvuru_kanali": "ÖSYM (ais.osym.gov.tr)",
@@ -9432,6 +9463,37 @@
   "telegram_mesaj_id": null,
   "url": "https://osym.gov.tr/2026tus-ve-2026sts-tip-doktorlugu-1-donem-temel-soru-kitapciklarinin-yayinlanmasi-10",
   "yayin_tarihi": "2026-03-15"
+ },
+ "648c228f1245c5ff": {
+  "baslik": "TARIM VE ORMAN BAKANLIĞI - TARIM VE ORMAN BAKANLIĞI - 4/B SÖZLEŞMELİ GEMİ ADAMI ALIM İLANI",
+  "basvuru_kanali": "Kariyer Kapısı (e-Devlet)",
+  "basvuru_url": "https://kariyerkapisi.gov.tr/IlanDetay?i=94601122-d801-4b92-903d-5af34ac94338",
+  "bildirildi": true,
+  "durum": "kontrol",
+  "gorsel": "https://kariyerkapisi.gov.tr/UPS/b9638ed1-17b7-4508-9f6e-34a7bda0bab2.png",
+  "hatirlatma_1": false,
+  "hatirlatma_3": false,
+  "id": "648c228f1245c5ff",
+  "il": "",
+  "ilk_gorulme": "2026-12-18T21:01:26+03:00",
+  "karsilanan": [
+   "İlgi alanı: sözleşmeli personel"
+  ],
+  "karsilanmayan": [],
+  "kategori": "Sözleşmeli Personel İlanları",
+  "kaynak": "kariyerkapisi",
+  "kontrol": [
+   "İlan metni görsel olarak yayınlanıyor; yaş, puan, bölüm, deneyim şartlarını ilan sayfasından oku"
+  ],
+  "kurum": "Tarım Ve Orman Bakanlığı",
+  "metin": "",
+  "metin_surumu": 2,
+  "ozet": "",
+  "son_basvuru": "",
+  "tekrar_of": "",
+  "telegram_mesaj_id": 41,
+  "url": "https://kariyerkapisi.gov.tr/IlanDetay?i=94601122-d801-4b92-903d-5af34ac94338",
+  "yayin_tarihi": "2026-12-21"
  },
  "65f7ca63ecef1541": {
   "baslik": "Çağ Üniversitesi Rektörlüğünden Öğretim Elemanı Alım İlanı",
@@ -23340,6 +23402,35 @@
   "telegram_mesaj_id": null,
   "url": "https://osym.gov.tr/2026-ales3-sinava-giris-belgeleri-erisime-acildi",
   "yayin_tarihi": "2026-11-18"
+ },
+ "ec6c31b638b0425a": {
+  "baslik": "2026-YÖK-YKDS: Sınav Sonuçları Açıklandı",
+  "basvuru_kanali": "ÖSYM (ais.osym.gov.tr)",
+  "basvuru_url": "https://osym.gov.tr/2026-yok-ykds-sinav-sonuclari-aciklandi",
+  "bildirildi": false,
+  "durum": "uygun_degil",
+  "gorsel": "",
+  "hatirlatma_1": false,
+  "hatirlatma_3": false,
+  "id": "ec6c31b638b0425a",
+  "il": "",
+  "ilk_gorulme": "2026-12-18T21:01:26+03:00",
+  "karsilanan": [],
+  "karsilanmayan": [
+   "ÖSYM duyurusu, KPSS/kamu personel alımıyla ilgili görünmüyor"
+  ],
+  "kategori": "ÖSYM Duyurusu",
+  "kaynak": "osym",
+  "kontrol": [],
+  "kurum": "ÖSYM",
+  "metin": "",
+  "metin_surumu": 2,
+  "ozet": "",
+  "son_basvuru": "",
+  "tekrar_of": "",
+  "telegram_mesaj_id": null,
+  "url": "https://osym.gov.tr/2026-yok-ykds-sinav-sonuclari-aciklandi",
+  "yayin_tarihi": "2026-12-18"
  },
  "ec9ac8ca544df648": {
   "baslik": "BANDIRMA ONYEDİ EYLÜL ÜNİVERSİTESİ REKTÖRLÜĞÜ - 4/B SÖZLEŞMELİ PERSONEL ALIM İLANI (2026-02)",
