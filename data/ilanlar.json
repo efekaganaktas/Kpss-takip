@@ -19324,6 +19324,35 @@
   "url": "https://osym.gov.tr/2026tus-1-donem-ile-2026sts-tip-doktorlugu-1-donem-basvurularin-alinmasi",
   "yayin_tarihi": "2026-04-24"
  },
+ "c8753f5c79a88327": {
+  "baslik": "e-YDS 2026/12 (İngilizce): Sınav Sonuçları Açıklandı",
+  "basvuru_kanali": "ÖSYM (ais.osym.gov.tr)",
+  "basvuru_url": "https://osym.gov.tr/e-yds-202612-ingilizce-sinav-sonuclari-aciklandi",
+  "bildirildi": false,
+  "durum": "uygun_degil",
+  "gorsel": "",
+  "hatirlatma_1": false,
+  "hatirlatma_3": false,
+  "id": "c8753f5c79a88327",
+  "il": "",
+  "ilk_gorulme": "2026-12-19T20:30:05+03:00",
+  "karsilanan": [],
+  "karsilanmayan": [
+   "ÖSYM duyurusu, KPSS/kamu personel alımıyla ilgili görünmüyor"
+  ],
+  "kategori": "ÖSYM Duyurusu",
+  "kaynak": "osym",
+  "kontrol": [],
+  "kurum": "ÖSYM",
+  "metin": "",
+  "metin_surumu": 2,
+  "ozet": "",
+  "son_basvuru": "",
+  "tekrar_of": "",
+  "telegram_mesaj_id": null,
+  "url": "https://osym.gov.tr/e-yds-202612-ingilizce-sinav-sonuclari-aciklandi",
+  "yayin_tarihi": "2026-12-19"
+ },
  "c8b0b2a5dc8b213d": {
   "baslik": "e-YÖKDİL 2026/2 (İngilizce-Sağlık Bilimleri): Sonuçları Açıklandı",
   "basvuru_kanali": "ÖSYM (ais.osym.gov.tr)",
