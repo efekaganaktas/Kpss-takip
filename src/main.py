@@ -1,5 +1,6 @@
 import argparse
 import datetime as dt
+import re
 import time
 from zoneinfo import ZoneInfo
 
@@ -34,9 +35,20 @@ def taze(i, bugun: dt.date, gun: int = 60) -> bool:
         return True
 
 
-def hatirlatmalar(db, bugun: dt.date):
+def bildirimlik(i, profil) -> bool:
+    if i.durum == "uygun_degil" or i.tekrar_of:
+        return False
+    if not profil.get("yalnizca_tercih_edilen_il"):
+        return True
+    # Kurum adı/başvuru adresi tek başına görev yerini veya uygunluğu doğrulamaz.
+    iller = {tr_lower(x.strip()) for x in re.split(r"[,;/]", i.il or "") if x.strip()}
+    hedef = {tr_lower(x) for x in profil.get("il_tercih", [])}
+    return i.durum == "uygun" and bool(iller) and iller <= hedef
+
+
+def hatirlatmalar(db, bugun: dt.date, profil=None):
     for i in db.values():
-        if i.durum == "uygun_degil" or not i.son_basvuru:
+        if not bildirimlik(i, profil or {}) or not i.son_basvuru:
             continue
         try:
             kalan = (dt.date.fromisoformat(i.son_basvuru) - bugun).days
@@ -61,7 +73,8 @@ def degerlendir(i, profil, db) -> None:
     i.tekrar_of = ""
     if i.kaynak == "kariyerkapisi" and i.durum != "uygun_degil":
         ikiz = ikiz_bul(i, db)
-        if ikiz:
+        if ikiz and (not i.alt_kadrolar or
+                     (ikiz.durum == "uygun" and (ikiz.bildirildi or bildirimlik(ikiz, profil)))):
             i.tekrar_of = ikiz.id
             if ikiz.durum == "uygun_degil":
                 i.durum = "uygun_degil"
@@ -91,7 +104,7 @@ def calistir() -> None:
         onceki_ok = durum["kaynaklar"].get(kaynak.ad, {}).get("ok", True)
         tohumlu = kaynak.ad in durum["tohumlanan"]
         try:
-            ilanlar = kaynak.getir({k for k, v in db.items() if v.metin and v.metin_surumu >= METIN_SURUMU})
+            ilanlar = kaynak.getir({k for k, v in db.items() if (v.metin or v.alt_kadrolar) and v.metin_surumu >= METIN_SURUMU})
             durum["kaynaklar"][kaynak.ad] = {"ok": True, "sayi": len(ilanlar)}
         except Exception as e:  # tek kaynak bozulsa diğerleri sürsün
             durum["kaynaklar"][kaynak.ad] = {"ok": False, "hata": str(e)[:300]}
@@ -109,8 +122,8 @@ def calistir() -> None:
                 yeni += 1
                 if not tohumlu:
                     yeni_kaynak_idler.setdefault(kaynak.ad, []).append(i.id)
-            elif mevcut.metin_surumu < METIN_SURUMU and i.metin:   # eski kayıt: güncel metinle zenginleştir
-                for alan in ("metin", "metin_surumu", "ozet", "son_basvuru", "basvuru_kanali", "basvuru_url"):
+            elif mevcut.metin_surumu < METIN_SURUMU and (i.metin or i.alt_kadrolar):   # eski kayıt: güncel metinle zenginleştir
+                for alan in ("metin", "metin_surumu", "ozet", "son_basvuru", "basvuru_kanali", "basvuru_url", "alt_kadrolar"):
                     setattr(mevcut, alan, getattr(i, alan))
                 yeniden = True
         if not tohumlu:
@@ -119,7 +132,7 @@ def calistir() -> None:
     herhangi_ok = any(v.get("ok") for v in durum["kaynaklar"].values())
 
     if yeniden and herhangi_ok:                        # kurallar/metin değişti: hepsini sessizce yeniden değerlendir
-        for i in db.values():
+        for i in sorted(db.values(), key=lambda ilan: ilan.kaynak == "kariyerkapisi"):
             if i.id in onceki:
                 degerlendir(i, profil, db)
 
@@ -132,7 +145,7 @@ def calistir() -> None:
         # Kural sürümü geçmiş kayıtları yeniden değerlendirir, ama geçmişi tekrar göndermeyiz.
         # ilk kez taranan yeni kaynaklar: tek özet mesajı
         for ad, idler in yeni_kaynak_idler.items():
-            liste = sorted([db[k] for k in idler if db[k].durum != "uygun_degil" and not db[k].tekrar_of
+            liste = sorted([db[k] for k in idler if bildirimlik(db[k], profil)
                             and taze(db[k], bugun)], key=siralama)
             baslik = (f"🆕 <b>Yeni kaynak eklendi: {KAYNAK_ADI.get(ad, ad)}.</b> Şu an güncel ve ilgili görünen "
                       f"{len(liste)} kayıt" + (f" (ilk {OZET_LIMITI})" if len(liste) > OZET_LIMITI else "") + ":")
@@ -144,7 +157,7 @@ def calistir() -> None:
                 telegram.gonder(f"🆕 Yeni kaynak eklendi: {KAYNAK_ADI.get(ad, ad)}. Şu an ilgili görünen kayıt yok, "
                                 "yeni çıkanları bildireceğim.")
 
-        bekleyen = [i for i in db.values() if i.durum != "uygun_degil" and not i.bildirildi]
+        bekleyen = [i for i in db.values() if bildirimlik(i, profil) and not i.bildirildi]
         for i in sorted(bekleyen, key=siralama)[:GUNLUK_LIMIT]:
             if suresi_dolmus(i, bugun):
                 i.bildirildi = True
@@ -157,7 +170,7 @@ def calistir() -> None:
             except Exception as e:
                 print("Gönderilemedi, sonraki çalışmada denenecek:", e)
                 break
-        for i, baslik, bayrak in list(hatirlatmalar(db, bugun)):
+        for i, baslik, bayrak in list(hatirlatmalar(db, bugun, profil)):
             metin, butonlar = telegram.ilan_mesaji(i, baslik, profil=profil)
             telegram.gonder(metin, butonlar)
             setattr(i, bayrak, True)

@@ -76,6 +76,12 @@ SERTIFIKA = [
     r"belgelendirmek şartıyla",
 ]
 TERCIH = re.compile(r"tercih|avantaj|öncelik")
+# Resmî ilan tabloları: kod, unvan, adet, öğrenim, KPSS türü, şartlar.
+KODLU_KADRO = re.compile(
+    r"\b(20\d{2}[a-zçğıöşü]{2,10}\d{2,6})\s+([^\n|]{3,100}?)\s+\d{1,4}\s+"
+    r"(ön\s*lisans|lisans|ortaöğretim|lise)\s+(?:kpss\s*)?p\s*(\d{1,3})\b"
+)
+
 
 
 def _sayi(m_str: str) -> float | None:
@@ -114,7 +120,11 @@ def _taban_genel(t: str):
     aday = []
     for m in re.finditer(r"(?:en az|asgari|taban puan\w*)\s*(?:[^\d.]{0,40}?)(?:\()?(\d{2,3}(?:[.,]\d{1,3})?)(?!\d|[.,]\d)", t):
         v = _sayi(m.group(1))
-        if v and re.search(r"puan|kpss", t[m.start(): m.end() + 40]):
+        sonra = t[m.end():m.end() + 45]
+        if v and (re.match(r"\s*\)?\s*(?:\([a-zçğıöşü\s]+\)\s*)?(?:kpss\s+)?puan\b", sonra)
+                  or (re.match(r"\s*\)?\s*(?:\([a-zçğıöşü\s]+\)\s*)?ve\s+(?:üzeri|daha|yukarı)", sonra)
+                      and re.search(r"kpss|puan|\bp\d{1,3}\b", t[max(0, m.start()-70):m.start()]))
+                  or re.search(r"taban puan", m.group(0))):
             aday.append(v)
     for kelime, v in SAYI_KELIME.items():
         if re.search(rf"(?:en az|asgari)\s+{kelime}\s*(?:\(\d+\))?\s*(?:puan|ve üzer)", t):
@@ -242,6 +252,14 @@ def _blok_degerlendir(orig: str, bt: str, onceki_pencere: str, taban, profil: di
                     c.append(f"{ad} şartını kontrol et ({parca[:70]})")
                     return
     tara(SERTIFIKA, "Sertifika/belge", profil.get("sertifikalar"))
+    guvenlik = re.search(
+        r"özel güvenlik(?: görevlisi)?(?: kimlik)? kart\w*[^.;]{0,55}(?:sahip olmak|bulunması|zorunlu)", zorunlu)
+    if guvenlik and not genis and not re.search(r"tercihen|tercih sebebi|avantaj", zorunlu[max(0, guvenlik.start()-35):guvenlik.start()]):
+        belgeler = profil.get("sertifikalar")
+        if belgeler == []:
+            r.append("Geçerli özel güvenlik görevlisi kartı zorunlu")
+        else:
+            c.append("Özel güvenlik görevlisi kartının türünü ve geçerliliğini kontrol et")
     sure = profil.get("deneyim_yil")
     if sure is None or float(sure) == 0:
         tara(DENEYIM, "Çalışma deneyimi", [] if sure is not None else None)
@@ -323,7 +341,24 @@ def analiz(metin: str, profil: dict, genel_baslik: bool = False) -> dict:
     sonuclar = []
 
     satirlar = list(re.finditer(r"kpssp(\d{1,3})\s+([^;]{1,170}?)\s+\(kod\.?\s*([0-9]+[a-zçğıöşü])\)", t))
-    if satirlar:
+    kodlu_satirlar = list(KODLU_KADRO.finditer(t))
+    if kodlu_satirlar:
+        # Aynı P93 türünün şart metninde tekrar geçmesi yeni kadro anlamına gelmez.
+        for idx, m in enumerate(kodlu_satirlar):
+            if int(m.group(4)) != tur:
+                continue
+            if tur == 93 and not m.group(3).startswith("ön"):
+                continue
+            son = kodlu_satirlar[idx+1].start() if idx+1 < len(kodlu_satirlar) else len(t)
+            ham = metin[m.end():son]
+            ham = re.split(r"\bGENEL\s*(?:/\s*ÖZEL\s*)?(?:KOŞULLAR|ŞARTLAR)\b", ham, maxsplit=1, flags=re.I)[0]
+            bt = tr_lower(ham)
+            sonuclar.append(_blok_degerlendir(ham, bt, "", _taban_genel(bt.partition("tercih sebebi:")[0]),
+                                              profil, puan, ehliyetler, baslik=metin[m.start(2):m.end(2)],
+                                              kadro_kodu=metin[m.start(1):m.end(1)]))
+        if not sonuclar:
+            r.append(f"İlan tablosunda P{tur} ve öğrenim düzeyine uyan kadro yok")
+    elif satirlar:
         # TPAO tablosu: KPSS türü, unvan, kadro kodu ve şartlar aynı satırda.
         for idx, m in enumerate(satirlar):
             if int(m.group(1)) != tur:

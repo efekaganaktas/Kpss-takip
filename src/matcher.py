@@ -4,7 +4,7 @@ import re
 from . import sartlar
 from .config import tr_lower
 
-KURAL_SURUMU = 4   # kurallar değişince artır: tüm kayıtlı ilanlar sessizce yeniden değerlendirilir
+KURAL_SURUMU = 5   # kurallar değişince artır: tüm kayıtlı ilanlar sessizce yeniden değerlendirilir
 
 VARSAYILAN_HARIC = ["şoför", "danışmanlık hizmet", "uzman erbaş", "uzman çavuş", "sınav duyurusu", "iptal ilanı", "düzeltme ilanı"]
 VARSAYILAN_KATEGORILER = ["mahalli idareler", "ilk defa atanacak", "bilişim personeli",
@@ -54,11 +54,33 @@ def _kariyer_kapisi(ilan, profil: dict) -> None:
         ilan.durum = "uygun_degil"
         ilan.karsilanmayan = ["Unvan/kategori ilgi alanınla eşleşmiyor"]
         return
+    if ilan.alt_kadrolar:
+        hedef = {tr_lower(x) for x in profil.get("il_tercih", [])}
+        adaylar = []
+        for unvan, metin, iller in ilan.alt_kadrolar:
+            sonuc = sartlar.analiz(metin, profil)
+            yer = [il for il in iller if tr_lower(il) in hedef]
+            if len(metin) >= 25000:
+                sonuc["kontrol"].append("Kadro metni kesilmiş olabilir")
+            if sonuc["pozitif"] and not sonuc["kontrol"] and not sonuc["karsilanmayan"] and (
+                    yer or not profil.get("yalnizca_tercih_edilen_il")):
+                ilan.il = ", ".join(yer or iller)
+                ilan.durum = "uygun"
+                ilan.karsilanan = [f"Uygun kadro: {unvan}"] + sonuc["karsilanan"]
+                return
+            adaylar.append(sonuc)
+        if all(x["karsilanmayan"] for x in adaylar):
+            ilan.durum = "uygun_degil"
+            ilan.karsilanmayan = list(dict.fromkeys(k for x in adaylar for k in x["karsilanmayan"]))[:5]
+            return
+        ilan.durum = "kontrol"
+        ilan.kontrol = ["Trabzon’da şartları doğrulanan kadro bulunmadı"]
+        return
     ilan.durum = "kontrol"
     ilan.karsilanan = [f"İlgi alanı: {eslesen}"]
     if "bilişim" in baslik_kat:
         ilan.karsilanan.append("Bilişim personeli ilanı (bölümünle ilgili olabilir)")
-    ilan.kontrol = ["İlan metni görsel olarak yayınlanıyor; yaş, puan, bölüm, deneyim şartlarını ilan sayfasından oku"]
+    ilan.kontrol = ["İlanın ayrıntılı şartları kaynaktan alınamadı"]
 
 
 def siniflandir(ilan, profil: dict) -> None:
