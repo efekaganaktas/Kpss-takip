@@ -6,10 +6,11 @@ from urllib.request import Request, build_opener, HTTPCookieProcessor, HTTPRedir
 
 from bs4 import BeautifulSoup
 
+from .. import sartlar
 from ..config import tr_lower
-from ..models import Ilan, make_id
+from ..models import METIN_SURUMU, Ilan, make_id
 from .base import Kaynak, KaynakHatasi
-from .dogrulama import tek_tarih
+from .dogrulama import html_al, tek_tarih
 
 ESUBE = "https://esube.iskur.gov.tr/Istihdam/AcikIsIlanAra.aspx"
 SEARCH = "ctl04$ctlAcikIsPageCommand$CommandItem_Search"
@@ -78,6 +79,30 @@ def e_subede_kayitlar(soup):
                    resmi_kadro=unvan, son_basvuru=tek_tarih(el.get("data-sontarih", "")), kadro_kodu=no)
 
 
+def detay_metni(soup, no):
+    # Arama özetini değil, aynı ilan numarası etiketli resmî detay sayfasını kullan.
+    form = soup.select_one("main") or soup.select_one("form#form1")
+    if not form:
+        return ""
+    text = " ".join(form.get_text(" ", strip=True).split())
+    norm = tr_lower(text)
+    ids = re.findall(r"ilan\s*(?:no(?:su)?|numarası)\s*[:\-]?\s*(\d{5,13})\b", norm)
+    if not ids or {x.lstrip("0") for x in ids} != {no.lstrip("0")}:
+        return ""
+    return text if re.search(r"genel şartlar|aranan nitelikler|iş tanımı|öğrenim bilgileri", norm) else ""
+
+
+def _detayi_oku(ilan):
+    ham = detay_metni(html_al(ilan.url, ("esube.iskur.gov.tr",)), ilan.kadro_kodu)
+    if not ham:
+        return
+    ilan.metin = ham[:25000]
+    ilan.metin_surumu = METIN_SURUMU
+    t = tr_lower(ilan.metin)
+    if re.search(r"kpss\s*(?:puanı?\s*)?(?:şartı\s*)?(?:aranmaz|aranmamaktadır|istenmiyor)", t) and not sartlar._isaretler(t):
+        ilan.kpss_yontemi = "aranmiyor"
+
+
 class IskurESube(Kaynak):
     ad = "iskur_esube"
 
@@ -101,4 +126,9 @@ class IskurESube(Kaynak):
             if sayfa == MAX_PAGES:
                 raise KaynakHatasi("İŞKUR e-Şube tarama sınırı aşıldı")
             r = ara_sayfa(a, r, NEXT)
-        return out  # İlan numarası/şehir bilinse de şartlar okunmadan Telegram'a verilmez.
+        for i in out[:8]:
+            try:
+                _detayi_oku(i)
+            except (KaynakHatasi, OSError, ValueError):
+                continue
+        return out  # Şartlar okunmadan Telegram'a verilmez.
