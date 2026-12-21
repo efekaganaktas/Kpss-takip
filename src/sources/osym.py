@@ -8,6 +8,7 @@ from bs4 import BeautifulSoup
 from ..config import tr_lower
 from ..models import METIN_SURUMU, Ilan, make_id
 from .base import Kaynak, KaynakHatasi
+from .osym_tablo import kadrolari_getir
 
 BASE = "https://osym.gov.tr"
 LISTE = BASE + "/Duyurular/Index"
@@ -41,4 +42,8 @@ class OsymDuyuru(Kaynak):
                               metin_surumu=METIN_SURUMU))
         if not sonuc:
             raise KaynakHatasi("ÖSYM duyuru listesinde kayıt bulunamadı (sayfa yapısı değişmiş olabilir)")
+        try:
+            sonuc.extend(kadrolari_getir(sonuc))
+        except Exception as e:
+            print(f"ÖSYM kadro tablosu okunamadı: {type(e).__name__}")
         return sonuc

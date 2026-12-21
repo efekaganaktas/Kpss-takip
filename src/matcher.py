@@ -4,7 +4,7 @@ import re
 from . import sartlar
 from .config import tr_lower
 
-KURAL_SURUMU = 5   # kurallar değişince artır: tüm kayıtlı ilanlar sessizce yeniden değerlendirilir
+KURAL_SURUMU = 6   # kurallar değişince artır: tüm kayıtlı ilanlar sessizce yeniden değerlendirilir
 
 VARSAYILAN_HARIC = ["şoför", "danışmanlık hizmet", "uzman erbaş", "uzman çavuş", "sınav duyurusu", "iptal ilanı", "düzeltme ilanı"]
 VARSAYILAN_KATEGORILER = ["mahalli idareler", "ilk defa atanacak", "bilişim personeli",
@@ -83,7 +83,29 @@ def _kariyer_kapisi(ilan, profil: dict) -> None:
     ilan.kontrol = ["İlanın ayrıntılı şartları kaynaktan alınamadı"]
 
 
+def _osym_kadro(ilan, profil):
+    ilan.karsilanan, ilan.kontrol, ilan.karsilanmayan = [], [], []
+    kodlar = {str(k) for k in ilan.nitelik_kodlari}
+    diploma = {k for k in kodlar if k.startswith("3")}
+    kabul = {"3001"}
+    if tr_lower(str(profil.get("bolum", ""))) == "bilgisayar programcılığı":
+        kabul.add("3249")
+    tur = str((profil.get("kpss") or {}).get("tur", "")).upper()
+    if tur != "P93" or (diploma and not diploma & kabul):
+        ilan.durum = "uygun_degil"
+        ilan.karsilanmayan = ["Ön lisans KPSS türü veya diploma kodu uyuşmuyor"]
+        return
+    if not diploma or kodlar - diploma:
+        ilan.durum = "kontrol"
+        ilan.kontrol = ["Doğrulanmamış özel nitelik kodları: " + ", ".join(sorted(kodlar - diploma))]
+        return
+    ilan.durum = "uygun"
+    ilan.karsilanan = [f"Uygun kadro: {ilan.resmi_kadro} ({ilan.kadro_kodu})", "ÖSYM öğrenim kodu eşleşiyor"]
+
+
 def siniflandir(ilan, profil: dict) -> None:
+    if ilan.kaynak == "osym" and ilan.kadro_kodu:
+        return _osym_kadro(ilan, profil)
     if ilan.kaynak == "osym":
         return _osym(ilan, profil)
     if ilan.kaynak == "kariyerkapisi":
@@ -116,10 +138,12 @@ def siniflandir(ilan, profil: dict) -> None:
     # başlıkta belirli bir unvan yoksa ('... Sözleşmeli Personel Alım İlanı') ilan çok pozisyonlu olabilir
     genel_baslik = bool(re.search(r"sözleşmeli personel|personel alım|personel ilan", tr_lower(ilan.baslik))) and not \
         re.search(r"bilişim|tekniker|restorat|zabıta|memur|işletmen|programcı|teknisyen", tr_lower(ilan.baslik))
-    sonuc = sartlar.analiz(metin, profil, genel_baslik)
+    sonuc = sartlar.analiz(metin, profil, genel_baslik, puan_yok=ilan.kpss_yontemi == "aranmiyor")
     ilan.karsilanan = [f"İlgi alanı: {eslesen}"] + sonuc["karsilanan"]
     ilan.kontrol = list(sonuc["kontrol"])
     ilan.karsilanmayan = sonuc["karsilanmayan"]
+    if ilan.kaynak in {"iskur", "saglik", "kamu_ilan_kesif"} and not ilan.son_basvuru:
+        ilan.kontrol.append("Başvurunun açık olduğu doğrulanmadı")
     if not ilan.metin:
         ilan.kontrol.append("İlan metni tam alınamadı, linkten oku")
     elif len(ilan.metin) >= 25000:

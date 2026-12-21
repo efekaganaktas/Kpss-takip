@@ -2,7 +2,7 @@ import hashlib
 from dataclasses import dataclass, field
 
 
-METIN_SURUMU = 3   # ilan metninin nasıl alındığı değişince artır: eski kayıtların metni yeniden çekilir
+METIN_SURUMU = 4   # ilan metninin nasıl alındığı değişince artır: eski kayıtların metni yeniden çekilir
 
 
 def make_id(kaynak: str, anahtar: str) -> str:
@@ -25,6 +25,11 @@ class Ilan:
     ozet: str = ""
     metin: str = ""                # ilanın tam metni (şart ayrıştırma için)
     metin_surumu: int = 0
+    resmi_kadro: str = ""
+    kadro_kodu: str = ""
+    nitelik_kodlari: list = field(default_factory=list)
+    kpss_yontemi: str = ""  # osym_siralama | aranmiyor | varsayılan puan eşiği
+    son_basvuru_saati: str = ""  # Türkiye saati, yalnızca resmî kaynak belirtiyorsa
     alt_kadrolar: list = field(default_factory=list)  # Kariyer Kapısı: (unvan, şart metni, iller)
     gorsel: str = ""               # ilan metni görselse görsel adresi
     tekrar_of: str = ""            # başka kaynakta aynı ilan varsa onun id'si

@@ -15,12 +15,17 @@ from .tekrar import ikiz_bul
 TR = ZoneInfo("Europe/Istanbul")
 GUNLUK_LIMIT = 20
 OZET_LIMITI = 25
-KAYNAK_ADI = {"ilangov": "ilan.gov.tr", "kariyerkapisi": "Kariyer Kapısı", "osym": "ÖSYM duyuruları"}
+KAYNAK_ADI = {"ilangov": "ilan.gov.tr", "kariyerkapisi": "Kariyer Kapısı", "osym": "ÖSYM duyuruları",
+             "iskur": "İŞKUR", "saglik": "Sağlık Bakanlığı", "kamu_ilan_kesif": "Kamu İlan Takip"}
 
 
 def suresi_dolmus(i, bugun: dt.date) -> bool:
     try:
-        return bool(i.son_basvuru) and dt.date.fromisoformat(i.son_basvuru) < bugun
+        if not i.son_basvuru:
+            return False
+        tarih = dt.date.fromisoformat(i.son_basvuru)
+        return tarih < bugun or (tarih == bugun and bool(i.son_basvuru_saati)
+                                and dt.datetime.now(TR).time() >= dt.time.fromisoformat(i.son_basvuru_saati))
     except ValueError:
         return False
 
@@ -48,7 +53,7 @@ def bildirimlik(i, profil) -> bool:
 
 def hatirlatmalar(db, bugun: dt.date, profil=None):
     for i in db.values():
-        if not bildirimlik(i, profil or {}) or not i.son_basvuru:
+        if not bildirimlik(i, profil or {}) or not i.son_basvuru or suresi_dolmus(i, bugun):
             continue
         try:
             kalan = (dt.date.fromisoformat(i.son_basvuru) - bugun).days
@@ -71,6 +76,11 @@ def degerlendir(i, profil, db) -> None:
     """Sınıflandırır; Kariyer Kapısı ilanı ilan.gov.tr'de de varsa ikizinin sonucunu kullanır."""
     siniflandir(i, profil)
     i.tekrar_of = ""
+    if i.kaynak == "kamu_ilan_kesif" and i.metin:
+        ikiz = next((d for d in db.values() if d.kaynak != i.kaynak and d.url == i.url), None)
+        if ikiz:
+            i.tekrar_of = ikiz.id
+            return
     if i.kaynak == "kariyerkapisi" and i.durum != "uygun_degil":
         ikiz = ikiz_bul(i, db)
         if ikiz and (not i.alt_kadrolar or
@@ -108,7 +118,7 @@ def calistir() -> None:
             durum["kaynaklar"][kaynak.ad] = {"ok": True, "sayi": len(ilanlar)}
         except Exception as e:  # tek kaynak bozulsa diğerleri sürsün
             durum["kaynaklar"][kaynak.ad] = {"ok": False, "hata": str(e)[:300]}
-            if onceki_ok:
+            if onceki_ok and kaynak.ad in {"osym", "ilangov", "kariyerkapisi"}:
                 telegram.gonder(f"🔧 <b>Kaynak hatası:</b> {kaynak.ad}\n{telegram._e(str(e)[:300])}")
             continue
         for i in ilanlar:
@@ -123,7 +133,8 @@ def calistir() -> None:
                 if not tohumlu:
                     yeni_kaynak_idler.setdefault(kaynak.ad, []).append(i.id)
             elif mevcut.metin_surumu < METIN_SURUMU and (i.metin or i.alt_kadrolar):   # eski kayıt: güncel metinle zenginleştir
-                for alan in ("metin", "metin_surumu", "ozet", "son_basvuru", "basvuru_kanali", "basvuru_url", "alt_kadrolar"):
+                for alan in ("metin", "metin_surumu", "ozet", "son_basvuru", "basvuru_kanali", "basvuru_url", "alt_kadrolar", "il",
+                             "resmi_kadro", "kadro_kodu", "nitelik_kodlari", "kpss_yontemi", "son_basvuru_saati"):
                     setattr(mevcut, alan, getattr(i, alan))
                 yeniden = True
         if not tohumlu:
@@ -145,6 +156,9 @@ def calistir() -> None:
         # Kural sürümü geçmiş kayıtları yeniden değerlendirir, ama geçmişi tekrar göndermeyiz.
         # ilk kez taranan yeni kaynaklar: tek özet mesajı
         for ad, idler in yeni_kaynak_idler.items():
+            if ad in {"iskur", "saglik", "kamu_ilan_kesif"}:
+                # İlk tarama geçmişi depolar, toplu Telegram mesajı göndermez.
+                continue
             liste = sorted([db[k] for k in idler if bildirimlik(db[k], profil)
                             and taze(db[k], bugun)], key=siralama)
             baslik = (f"🆕 <b>Yeni kaynak eklendi: {KAYNAK_ADI.get(ad, ad)}.</b> Şu an güncel ve ilgili görünen "

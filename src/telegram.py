@@ -82,6 +82,10 @@ def _puan(i, profil: dict | None) -> str:
         kendi = eslesme[2]
     kendi_metin = str(kendi).replace(".", ",") if kendi is not None else "Belirtilmemiş"
     taban = eslesme[1].replace(".", ",") if eslesme else "Doğrulanmadı"
+    if i.kpss_yontemi == "aranmiyor":
+        return "KPSS şartı aranmıyor"
+    if i.kpss_yontemi == "osym_siralama":
+        return f"{tur} ile sıralama · Senin puanın: {kendi_metin}"
     durum = ""
     if eslesme and kendi is not None:
         try:
@@ -95,6 +99,9 @@ def ilan_mesaji(i, baslik_oneki: str = "🆕 Yeni ilan", *,
                 profil: dict | None = None) -> tuple[str, list[tuple[str, str]]]:
     durum = {"uygun": "✅ Profile uyuyor", "kontrol": "⚠️ Uygunluk doğrulanmadı",
              "uygun_degil": "❌ Profile uymuyor"}.get(i.durum, "⚠️ İlandan kontrol et")
+    tarih = _tarih(i.son_basvuru)
+    if tarih and i.son_basvuru_saati:
+        tarih += " " + i.son_basvuru_saati
     satirlar = []
     if baslik_oneki != "🆕 Yeni ilan":
         satirlar.append(_e(baslik_oneki))
@@ -104,7 +111,7 @@ def ilan_mesaji(i, baslik_oneki: str = "🆕 Yeni ilan", *,
         f"👤 <b>Kadro:</b> {_e(_kisa(_kadro(i)))}",
         f"📍 <b>İl:</b> {_e(_kisa(i.il or 'İlandan kontrol et'))}",
         f"🎯 <b>Puan:</b> {_e(_puan(i, profil))}",
-        f"📅 <b>Son başvuru:</b> {_e(_tarih(i.son_basvuru) or 'İlandan kontrol et')}",
+        f"📅 <b>Son başvuru:</b> {_e(tarih or 'İlandan kontrol et')}",
     ])
     if i.basvuru_kanali and i.basvuru_kanali != "İlan metnine bak":
         satirlar.append(f"📝 <b>Başvuru:</b> {_e(_kisa(i.basvuru_kanali))}")

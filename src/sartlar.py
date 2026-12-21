@@ -289,7 +289,7 @@ def _blok_degerlendir(orig: str, bt: str, onceki_pencere: str, taban, profil: di
             "ok": not r and not c and taban is not None and b in ("bizim", "genel")}
 
 
-def analiz(metin: str, profil: dict, genel_baslik: bool = False) -> dict:
+def analiz(metin: str, profil: dict, genel_baslik: bool = False, *, puan_yok: bool = False) -> dict:
     t = tr_lower(metin)
     k, c, r = [], [], []           # karşılanan, kontrol, karşılanmayan
     kpss = profil.get("kpss", {})
@@ -342,7 +342,13 @@ def analiz(metin: str, profil: dict, genel_baslik: bool = False) -> dict:
 
     satirlar = list(re.finditer(r"kpssp(\d{1,3})\s+([^;]{1,170}?)\s+\(kod\.?\s*([0-9]+[a-zçğıöşü])\)", t))
     kodlu_satirlar = list(KODLU_KADRO.finditer(t))
-    if kodlu_satirlar:
+    if puan_yok and not ms:
+        b = _blok_degerlendir(metin, t, "", None, profil, puan, ehliyetler, genis=genel_baslik)
+        b["c"].remove("Taban puan okunamadı")
+        b["k"].append("Resmî ilanda KPSS şartı aranmıyor")
+        b["ok"] = not b["c"] and not b["r"] and b["bolum"] in ("bizim", "genel")
+        sonuclar.append(b)
+    elif kodlu_satirlar:
         # Aynı P93 türünün şart metninde tekrar geçmesi yeni kadro anlamına gelmez.
         for idx, m in enumerate(kodlu_satirlar):
             if int(m.group(4)) != tur:

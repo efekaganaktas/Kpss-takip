@@ -32,7 +32,10 @@ jobs:
         with:
           python-version: "3.12"
           cache: pip
+      - name: PDF metin aracı
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq poppler-utils
       - run: pip install -r requirements.txt
+      - run: python -m unittest discover -s tests
       - run: pip install playwright && playwright install --with-deps chromium
 
       - name: Telegram testi
