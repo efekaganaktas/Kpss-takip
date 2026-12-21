@@ -6,7 +6,7 @@ from bs4 import BeautifulSoup
 from src.main import bildirimlik
 from src.matcher import siniflandir
 from src.sources.base import KaynakHatasi
-from src.sources.iskur_esube import IskurESube, NEXT, SEARCH, e_subede_kayitlar, form_veri
+from src.sources.iskur_esube import IskurESube, NEXT, SEARCH, e_subede_kayitlar, form_veri, detay_metni
 
 
 def soup(h):
@@ -41,14 +41,21 @@ class IskurESubeTest(unittest.TestCase):
         siniflandir(i, {"unvan_anahtar_kelimeler": ["büro"]})
         self.assertFalse(bildirimlik(i, {"yalnizca_tercih_edilen_il": True, "il_tercih": ["Trabzon"]}))
 
+    @patch("src.sources.iskur_esube._detayi_oku")
     @patch("src.sources.iskur_esube.ara_sayfa")
-    def test_two_pages_no_false_end(self, get):
+    def test_two_pages_no_false_end(self, get, _):
         h = '<input id="ctl04_kamuRadio" checked>'
         next_link = f'<a id="{NEXT.replace("$","_")}" href="javascript:void(0)">Sonraki</a>'
         get.side_effect = [soup(""), soup(h+next_link+kart("İZMİR", "1")), soup(h+kart("TRABZON", "2"))]
         i, = IskurESube().getir(set())
         self.assertEqual(i.kadro_kodu, "2")
         self.assertEqual(get.call_count, 3)
+
+    def test_exact_official_detail_id_required(self):
+        h = soup("<main>İlan No: 00009938830 Aranan nitelikler P93 en az 70 puan.</main>")
+        self.assertIn("70 puan", detay_metni(h, "9938830"))
+        self.assertFalse(detay_metni(h, "9938831"))
+        self.assertFalse(detay_metni(soup("<main>İlan No: 00009938830 Arama özeti</main>"), "9938830"))
 
     @patch("src.sources.iskur_esube.ara_sayfa", return_value=soup("<title>Request Rejected</title>"))
     def test_block_is_not_no_jobs(self, _):
