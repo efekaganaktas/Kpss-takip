@@ -37,7 +37,7 @@ class KariyerKapisi(Kaynak):
         r.raise_for_status()
         return r.json() if r.status_code == 200 else None
 
-    def _zenginlestir(self, ilan, guid):
+    def _zenginlestir(self, ilan, guid, resmi=None):
         altlar = self._kamu_detayi("/altilan/GetAltIlanInfoByIlanIdPublic", guid)
         if not isinstance(altlar, list):
             return
@@ -53,8 +53,10 @@ class KariyerKapisi(Kaynak):
                 ilan.alt_kadrolar.append([unvan, ham[:25000], iller])
         if ilan.alt_kadrolar:
             try:
-                d = self._kamu_detayi("/ilan/GetIlanPreviewPublic", guid) or {}
-                ilan.son_basvuru = dt.datetime.fromisoformat(str(d.get("bitTarih", ""))).date().isoformat()
+                d = resmi if resmi is not None else self._kamu_detayi("/ilan/GetIlanPreviewPublic", guid) or {}
+                bitis = dt.datetime.fromisoformat(str(d.get("bitTarih", "")))
+                ilan.son_basvuru = bitis.date().isoformat()
+                ilan.son_basvuru_saati = bitis.strftime("%H:%M")
             except (requests.RequestException, ValueError, TypeError):
                 pass
             ilan.metin_surumu = METIN_SURUMU

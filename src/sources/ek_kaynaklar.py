@@ -1,12 +1,14 @@
 """Resmî İŞKUR/YHGM alım ilanları ve sınırlı, salt keşif amaçlı toplayıcı."""
 import re
-from urllib.parse import urljoin, urlsplit
+from urllib.parse import parse_qs, urljoin, urlsplit
+from uuid import UUID
 from urllib.robotparser import RobotFileParser
 
 from ..config import tr_lower
 from ..models import METIN_SURUMU, Ilan, make_id
 from .. import sartlar
 from .base import Kaynak, KaynakHatasi
+from .kariyerkapisi import KariyerKapisi
 from .dogrulama import bağlantılar, html_al, indir, pdf_metni, tek_tarih, url_izinli, yer_belgeli
 
 ISKUR = ("iskur.gov.tr",)
@@ -127,9 +129,30 @@ class KamuIlanKesif(Kaynak):
                        if re.search(r"kaynakta aç|resmî ilan", tr_lower(t))]
             i = Ilan(id_, self.ad, baslik or "İlan ipucu", url, kategori="Trabzon ilan ipucu",
                      basvuru_url=next(iter(asillar), ""))
+            for asıl in asillar:
+                if not url_izinli(asıl, ("kariyerkapisi.gov.tr",)) or urlsplit(asıl).path.lower() != "/ilandetay":
+                    continue
+                try:
+                    guid = str(UUID((parse_qs(urlsplit(asıl).query).get("i") or [""])[0]))
+                    kimlik = make_id("kariyerkapisi", guid)
+                    if kimlik in bilinen:
+                        break
+                    kk = KariyerKapisi()
+                    resmi = kk._kamu_detayi("/ilan/GetIlanPreviewPublic", guid)
+                    if not isinstance(resmi, dict) or not resmi.get("ilanBaslik"):
+                        break
+                    k = Ilan(kimlik, "kariyerkapisi", resmi["ilanBaslik"], asıl, kurum=resmi.get("kurumAdi") or "",
+                             kategori=resmi.get("ilanTuru") or "", basvuru_url=asıl, basvuru_kanali="Kariyer Kapısı",
+                             yayin_tarihi=str(resmi.get("basTarih") or "")[:10])
+                    kk._zenginlestir(k, guid, resmi=resmi)
+                    if k.alt_kadrolar:
+                        i = k  # Aynı resmî kimlik; RSS kaydı ile ayrı ilan oluşturma.
+                    break
+                except Exception as exc:
+                    print(f"Kariyer Kapısı aslı alınamadı: {type(exc).__name__}")
             # Yalnızca özgün resmî PDF'de açıkça iş yeri kanıtlanırsa ipucu yükselebilir.
             resmi_pdf = next((u for u in asillar if urlsplit(u).path.lower().endswith(".pdf")), "")
-            if resmi_pdf:
+            if resmi_pdf and i.kaynak == self.ad:
                 try:
                     resmi_ilan(i, pdf_metni(resmi_pdf, (*ISKUR, *SAGLIK, "resmigazete.gov.tr",
                                                       "kariyerkapisi.gov.tr", "osym.gov.tr")))

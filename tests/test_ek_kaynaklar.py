@@ -77,6 +77,23 @@ class EkKaynaklarTest(unittest.TestCase):
         self.assertFalse(i.metin)
         self.assertEqual(al.call_count, 2)
 
+    @patch("src.sources.ek_kaynaklar.indir", return_value=b"User-agent: *\\nAllow: /\\n")
+    @patch("src.sources.ek_kaynaklar.html_al")
+    @patch("src.sources.ek_kaynaklar.KariyerKapisi._kamu_detayi")
+    def test_toplayici_kariyer_kapisinin_kimligini_kullanir(self, detay, al, _):
+        from src.models import make_id
+        kimlik = "8b68c185-3965-4745-8d95-c855af9ef0ca"
+        al.side_effect = [HTML('<a href="/ilan/42-deneme">Büro</a>'),
+                          HTML(f'<a href="https://kariyerkapisi.gov.tr/IlanDetay?i={kimlik}">Kaynakta aç</a>')]
+        detay.side_effect = [
+            {"ilanBaslik": "Sözleşmeli Büro Personeli", "kurumAdi": "Resmî Kurum", "bitTarih": "2027-01-04T13:00:00"},
+            [{"unvan": "Büro", "ilanMetni": "Herhangi bir ön lisans mezunu olmak. P93 en az 60 puan.",
+              "kontenjanList": [{"il": "Trabzon", "kontenjan": 1}]}]]
+        i, = KamuIlanKesif().getir(set())
+        self.assertEqual(i.id, make_id("kariyerkapisi", kimlik))
+        self.assertEqual(i.son_basvuru_saati, "13:00")
+        self.assertTrue(i.alt_kadrolar)
+
     def test_yonlendirme_alan_siniri(self):
         self.assertTrue(url_izinli("https://media.iskur.gov.tr/belge.pdf", ("iskur.gov.tr",)))
         for url in ("http://iskur.gov.tr", "https://iskur.gov.tr.evil.example", "https://iskur.gov.tr@evil.example",
