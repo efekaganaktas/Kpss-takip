@@ -124,7 +124,7 @@ class KamuIlanKesif(Kaynak):
                 detay = html_al(url, KIT)
             except (OSError, KaynakHatasi):
                 continue
-            asillar = [u for t,u in bağlantılar(detay, url, (*ISKUR, *SAGLIK, "kariyerkapisi.gov.tr",
+            asillar = [u for t,u in bağlantılar(detay, url, (*SAGLIK, "kariyerkapisi.gov.tr",
                        "ilan.gov.tr", "resmigazete.gov.tr", "osym.gov.tr"))
                        if re.search(r"kaynakta aç|resmî ilan", tr_lower(t))]
             i = Ilan(id_, self.ad, baslik or "İlan ipucu", url, kategori="Trabzon ilan ipucu",
@@ -154,7 +154,7 @@ class KamuIlanKesif(Kaynak):
             resmi_pdf = next((u for u in asillar if urlsplit(u).path.lower().endswith(".pdf")), "")
             if resmi_pdf and i.kaynak == self.ad:
                 try:
-                    resmi_ilan(i, pdf_metni(resmi_pdf, (*ISKUR, *SAGLIK, "resmigazete.gov.tr",
+                    resmi_ilan(i, pdf_metni(resmi_pdf, (*SAGLIK, "resmigazete.gov.tr",
                                                       "kariyerkapisi.gov.tr", "osym.gov.tr")))
                     if yer_belgeli(i.metin):
                         i.il = "Trabzon"

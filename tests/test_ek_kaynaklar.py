@@ -29,7 +29,7 @@ class EkKaynaklarTest(unittest.TestCase):
 
     def test_merkezi_kadronun_ozel_kodunu_yok_sayma(self):
         i = Ilan("id", "osym", "Tekniker", "", il="Trabzon", resmi_kadro="Tekniker",
-                 kadro_kodu="202012180", nitelik_kodlari=["3366", "7300"], kpss_yontemi="osym_siralama")
+                 son_basvuru="2026-12-24", kadro_kodu="202012180", nitelik_kodlari=["3366", "7300"], kpss_yontemi="osym_siralama")
         siniflandir(i, P)
         self.assertFalse(bildirimlik(i, P))
         i.nitelik_kodlari = ["3249", "7300"]
@@ -52,7 +52,7 @@ class EkKaynaklarTest(unittest.TestCase):
     def test_iskur_resmi_pdf_ve_acik_kpss_yok(self, *_):
         i, = Iskur().getir(set())
         siniflandir(i, P)
-        self.assertTrue(bildirimlik(i, P))
+        self.assertFalse(bildirimlik(i, P))
         self.assertIn("KPSS şartı aranmıyor", ilan_mesaji(i, profil=P)[0])
         self.assertEqual(i.son_basvuru, "2026-12-24")
 

@@ -37,9 +37,18 @@ class TrabzonTest(unittest.TestCase):
         self.assertFalse(bildirimlik(i, P))
         i.alt_kadrolar += [["Büro", BURO, ["TRABZON"]]]
         degerlendir(i, P, {})
+        self.assertFalse(bildirimlik(i, P))
+        i.son_basvuru = "2027-01-04"
         self.assertTrue(bildirimlik(i, P))
         self.assertEqual(i.il, "TRABZON")
         self.assertIn("Uygun kadro: Büro", i.karsilanan)
+
+    def test_iskur_tarama_ve_bildirim_kapali(self):
+        from src.sources import KAYNAKLAR
+        for kaynak in ("iskur", "iskur_esube"):
+            self.assertNotIn(kaynak, {x.ad for x in KAYNAKLAR})
+            ilan = Ilan("x", kaynak, "Büro", "", il="Trabzon", durum="uygun", son_basvuru="2027-01-04")
+            self.assertFalse(bildirimlik(ilan, P))
 
     def test_guvenlik_karti_puandan_bagimsiz_sart(self):
         i = Ilan("x", "kariyerkapisi", "Sözleşmeli Personel İlanı", "", alt_kadrolar=[

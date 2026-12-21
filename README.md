@@ -13,9 +13,8 @@ Kariyer Kapısı alt kadroları ve kontenjan illeri ayrı değerlendirilir.
 - ÖSYM'nin merkezî yerleştirme duyurularından resmî ön lisans tablosu okunur:
   Trabzon satırları, kadro kodları, nitelik kodları ve tercih kapanış saati ayrı
   tutulur. Doğrulanmamış özel kodlar varsa bildirim gönderilmez.
-- İŞKUR'un Trabzon filtreli Kurumdışı Kamu İşçi Alım İlanları bölümündeki
-  resmî belgeler okunur. Ayrı e-Şube kamu listesi ve görüntü tabanlı PDF'ler
-  için eksiksiz otomatik kapsama garantisi yoktur.
+- İŞKUR Kurumdışı ve e-Şube otomatik taramaya ve bildirimlere dahil değildir.
+  Bu kaynaklar uçtan uca doğrulanana kadar canlıda kapalı kalır.
 - Sağlık Bakanlığı YHGM'nin resmî alım/istihdam duyuruları okunur; henüz
   il ve başvuru bilgisi olmayan planlamalar bildirilmez.
 - Kamu İlan Takip'in herkese açık Trabzon sayfası yalnızca keşif içindir.

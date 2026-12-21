@@ -41,13 +41,17 @@ def taze(i, bugun: dt.date, gun: int = 60) -> bool:
 
 
 def bildirimlik(i, profil) -> bool:
-    if i.durum == "uygun_degil" or i.tekrar_of:
+    if i.kaynak in {"iskur", "iskur_esube"} or i.durum == "uygun_degil" or i.tekrar_of:
         return False
     if not profil.get("yalnizca_tercih_edilen_il"):
         return True
     # Kurum adı/başvuru adresi tek başına görev yerini veya uygunluğu doğrulamaz.
     iller = {tr_lower(x.strip()) for x in re.split(r"[,;/]", i.il or "") if x.strip()}
     hedef = {tr_lower(x) for x in profil.get("il_tercih", [])}
+    try:
+        dt.date.fromisoformat(i.son_basvuru or "")
+    except ValueError:
+        return False
     return i.durum == "uygun" and bool(iller) and iller <= hedef
 
 
