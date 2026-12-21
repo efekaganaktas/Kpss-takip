@@ -142,7 +142,7 @@ def siniflandir(ilan, profil: dict) -> None:
     ilan.karsilanan = [f"İlgi alanı: {eslesen}"] + sonuc["karsilanan"]
     ilan.kontrol = list(sonuc["kontrol"])
     ilan.karsilanmayan = sonuc["karsilanmayan"]
-    if ilan.kaynak in {"iskur", "saglik", "kamu_ilan_kesif"} and not ilan.son_basvuru:
+    if ilan.kaynak in {"iskur", "iskur_esube", "saglik", "kamu_ilan_kesif"} and not ilan.son_basvuru:
         ilan.kontrol.append("Başvurunun açık olduğu doğrulanmadı")
     if not ilan.metin:
         ilan.kontrol.append("İlan metni tam alınamadı, linkten oku")

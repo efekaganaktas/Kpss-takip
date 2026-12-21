@@ -16,7 +16,7 @@ TR = ZoneInfo("Europe/Istanbul")
 GUNLUK_LIMIT = 20
 OZET_LIMITI = 25
 KAYNAK_ADI = {"ilangov": "ilan.gov.tr", "kariyerkapisi": "Kariyer Kapısı", "osym": "ÖSYM duyuruları",
-             "iskur": "İŞKUR", "saglik": "Sağlık Bakanlığı", "kamu_ilan_kesif": "Kamu İlan Takip"}
+             "iskur": "İŞKUR", "iskur_esube": "İŞKUR e-Şube", "saglik": "Sağlık Bakanlığı", "kamu_ilan_kesif": "Kamu İlan Takip"}
 
 
 def suresi_dolmus(i, bugun: dt.date) -> bool:
@@ -156,7 +156,7 @@ def calistir() -> None:
         # Kural sürümü geçmiş kayıtları yeniden değerlendirir, ama geçmişi tekrar göndermeyiz.
         # ilk kez taranan yeni kaynaklar: tek özet mesajı
         for ad, idler in yeni_kaynak_idler.items():
-            if ad in {"iskur", "saglik", "kamu_ilan_kesif"}:
+            if ad in {"iskur", "iskur_esube", "saglik", "kamu_ilan_kesif"}:
                 # İlk tarama geçmişi depolar, toplu Telegram mesajı göndermez.
                 continue
             liste = sorted([db[k] for k in idler if bildirimlik(db[k], profil)
