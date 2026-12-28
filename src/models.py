@@ -31,6 +31,10 @@ class Ilan:
     kpss_yontemi: str = ""  # osym_siralama | aranmiyor | varsayılan puan eşiği
     son_basvuru_saati: str = ""  # Türkiye saati, yalnızca resmî kaynak belirtiyorsa
     alt_kadrolar: list = field(default_factory=list)  # Kariyer Kapısı: (unvan, şart metni, iller)
+    kamu_isci_belgeli: bool = False  # Resmî ve ayrı kadro satırından doğrulandı
+    kontenjan: int | None = None
+    notlar: list = field(default_factory=list)
+    telegram_gonderim: str = ""
     gorsel: str = ""               # ilan metni görselse görsel adresi
     tekrar_of: str = ""            # başka kaynakta aynı ilan varsa onun id'si
     durum: str = "kontrol"         # uygun | kontrol | uygun_degil

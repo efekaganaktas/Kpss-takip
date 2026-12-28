@@ -12,6 +12,8 @@ from urllib.parse import parse_qs, urlparse
 from ..models import METIN_SURUMU, Ilan, make_id
 from .base import HEADERS, Kaynak, KaynakHatasi
 from .ilangov import _baslik_harf
+from .. import kamu_isci
+from ..config import tr_lower
 
 API = "https://api.kariyerkapisi.gov.tr/api"
 BB = re.compile(r"\[/?[a-z]+(?:=[^\]\r\n]*)?\]", re.I)
@@ -104,6 +106,23 @@ class KariyerKapisi(Kaynak):
                 self._zenginlestir(ilan, guid)
             except (ValueError, TypeError, AttributeError, requests.RequestException):
                 pass
+        # KPSS'siz işçi ilanı: her kamuya açık alt kadroyu kendi kontenjanıyla ayrı kaydet.
+        eklenecek = []
+        for ilan in sonuc:
+            if not kamu_isci.isci_ilani(ilan) or not ilan.son_basvuru:
+                continue
+            for sira, (unvan, metin, iller) in enumerate(ilan.alt_kadrolar):
+                yer = [il for il in iller if tr_lower(il) in ("trabzon", *kamu_isci.ILCELER)]
+                if not yer or not kamu_isci.kpss_yok(metin):
+                    continue
+                eklenecek.append(Ilan(make_id(self.ad, ilan.id + "|isci|" + str(sira) + "|" + unvan), self.ad,
+                    f"{ilan.kurum} - {unvan}", ilan.url, kurum=ilan.kurum, il=", ".join(yer),
+                    kategori="Kamu işçisi", yayin_tarihi=ilan.yayin_tarihi, son_basvuru=ilan.son_basvuru,
+                    son_basvuru_saati=ilan.son_basvuru_saati, basvuru_url=ilan.basvuru_url,
+                    basvuru_kanali=ilan.basvuru_kanali, resmi_kadro=unvan, metin=metin,
+                    metin_surumu=METIN_SURUMU, kamu_isci_belgeli=True, kpss_yontemi="aranmiyor",
+                    notlar=["İlandaki genel kişisel şartları ve kontenjanı teyit et."]))
+        sonuc.extend(eklenecek)
         if not sonuc:
             raise KaynakHatasi("Kariyer Kapısı RSS'inde ilan yok (yapı değişmiş olabilir)")
         return sonuc

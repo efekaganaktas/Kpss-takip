@@ -20,3 +20,8 @@ Kariyer Kapısı alt kadroları ve kontenjan illeri ayrı değerlendirilir.
 - Kamu İlan Takip'in herkese açık Trabzon sayfası yalnızca keşif içindir.
   Toplayıcının özetinden puan, il ya da uygunluk kararı verilmez; sitedeki
   resmî asıl belge bağlantıları varsa belgeye gidilir.
+
+### KPSS şartı olmayan kamu işçisi ilanları
+- YHGM sürekli işçi ilanlarında resmî başvuru şartları ve il/meslek tablosu birlikte okunur. Trabzon kadroları kontenjanlarıyla ayrı değerlendirilir; başka mesleğin şartı aktarılmaz.
+- Diğer resmî kaynaklardaki kamu işçisi ilanlarında açık KPSS'siz alım usulü, Trabzon görev yeri, açık son başvuru ve uygun kadro şartları aranır. İŞKUR doğrudan taraması hâlâ kapalıdır.
+- Her akşam 20.13 civarında (Türkiye saati) Telegram'a tek özet gönderilir; boş tarama ve kaynak hataları ayrıdır. 20.47 ve 21.31 yedek çalışmaları vardır; başarılı teslim kaydından sonra tekrar gönderilmez. GitHub zamanlanmış işleri gecikebilir.

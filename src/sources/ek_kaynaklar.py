@@ -9,6 +9,7 @@ from ..models import METIN_SURUMU, Ilan, make_id
 from .. import sartlar
 from .base import Kaynak, KaynakHatasi
 from .kariyerkapisi import KariyerKapisi
+from .saglik_isci import isci_kadrolari
 from .dogrulama import bağlantılar, html_al, indir, pdf_metni, tek_tarih, url_izinli, yer_belgeli
 
 ISKUR = ("iskur.gov.tr",)
@@ -81,23 +82,37 @@ class SaglikBakanligi(Kaynak):
         out = []
         for url, baslik in list(aday.items())[:8]:
             id_ = make_id(self.ad, url)
-            if id_ in bilinen:
+            isci = bool(re.search(r"sürekli işçi|daimi işçi", tr_lower(baslik)))
+            if id_ in bilinen and not isci:
                 continue
             try:
                 detay = html_al(url, SAGLIK)
                 govde = detay.select_one(".content_link_active")
                 if not govde:
+                    if isci:
+                        raise KaynakHatasi("Sağlık işçi ilan metni bulunamadı")
                     continue
                 metin = govde.get_text(" ", strip=True)
                 tarih = detay.select_one(".sayfa_tarih_bilgisi")
                 i = Ilan(id_, self.ad, baslik, url, kurum="Sağlık Bakanlığı", kategori="Sağlık Bakanlığı alımları",
                          yayin_tarihi=tek_tarih(tarih.get_text(" ", strip=True)) if tarih else "")
+                if isci:
+                    linkler = list(bağlantılar(govde, url, SAGLIK))
+                    tablo = next((u for t,u in linkler if "kadro" in tr_lower(t) and "tablo" in tr_lower(t)), "")
+                    sart = next((u for t,u in linkler if "başvuru şart" in tr_lower(t)), "")
+                    if not tablo or not sart:
+                        raise KaynakHatasi("Sağlık işçi ilanının PDF ekleri bulunamadı")
+                    out.extend(isci_kadrolari(url, i.yayin_tarihi, metin,
+                        pdf_metni(tablo, SAGLIK), pdf_metni(sart, SAGLIK)))
+                    continue
                 # Bakanlık merkezinin adresi veya metinde ilin anılması görev yeri değildir.
                 if yer_belgeli(metin):
                     i.il = "Trabzon"
                 resmi_ilan(i, metin)
                 out.append(i)
             except (OSError, ValueError, KaynakHatasi):
+                if isci:
+                    raise
                 continue
         return out
 

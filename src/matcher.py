@@ -1,10 +1,10 @@
 """Eşleştirici: önce unvan/kategori ilgisi, sonra sartlar.analiz ile şart kontrolü."""
 import re
 
-from . import sartlar
+from . import sartlar, kamu_isci
 from .config import tr_lower
 
-KURAL_SURUMU = 6   # kurallar değişince artır: tüm kayıtlı ilanlar sessizce yeniden değerlendirilir
+KURAL_SURUMU = 7   # kurallar değişince artır: tüm kayıtlı ilanlar sessizce yeniden değerlendirilir
 
 VARSAYILAN_HARIC = ["şoför", "danışmanlık hizmet", "uzman erbaş", "uzman çavuş", "sınav duyurusu", "iptal ilanı", "düzeltme ilanı"]
 VARSAYILAN_KATEGORILER = ["mahalli idareler", "ilk defa atanacak", "bilişim personeli",
@@ -104,6 +104,9 @@ def _osym_kadro(ilan, profil):
 
 
 def siniflandir(ilan, profil: dict) -> None:
+    if kamu_isci.isci_ilani(ilan) and ilan.kaynak in {"ilangov", "saglik", "kamu_ilan_kesif", "kariyerkapisi"}:
+        if ilan.kamu_isci_belgeli or kamu_isci.kpss_yok(ilan.metin):
+            return kamu_isci.isci_degerlendir(ilan, profil)
     if ilan.kaynak == "osym" and ilan.kadro_kodu:
         return _osym_kadro(ilan, profil)
     if ilan.kaynak == "osym":

@@ -63,7 +63,7 @@ class EslesmeTest(unittest.TestCase):
         with patch.multiple(main, KAYNAKLAR=[kaynak], load_profile=Mock(return_value={
                 **PROFIL, "unvan_anahtar_kelimeler": ["bilgisayar işletmeni"]}),
                 load_db=Mock(return_value={"eski": eski}), load_durum=Mock(return_value=durum),
-                save_db=Mock(), save_durum=Mock()), patch("src.main.time.sleep"), \
+                save_db=Mock(), save_durum=Mock(), aksam_raporu=Mock()), patch("src.main.time.sleep"), \
                 patch("src.telegram.gonder", return_value=123) as gonder:
             main.calistir()
         self.assertEqual(gonder.call_count, 1)

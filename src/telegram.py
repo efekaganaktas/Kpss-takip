@@ -53,7 +53,7 @@ _TABAN = re.compile(r"^Taban puan (\d+(?:[.,]\d+)?) \(sende (\d+(?:[.,]\d+)?)\)$
 _KADRO = re.compile(r"^(?:Uygun kadro|İncelenecek kadro): (.+)$")
 _UNVANLAR = ("büro personeli", "bilişim personeli", "bilgisayar işletmeni",
              "veri hazırlama ve kontrol işletmeni", "sistem destekçisi",
-             "destek personeli", "zabıt kâtibi", "zabıt katibi", "güvenlik görevlisi",
+             "destek personeli", "temizlik görevlisi", "zabıt kâtibi", "zabıt katibi", "güvenlik görevlisi",
              "programcı", "tekniker", "teknisyen", "memur")
 
 
@@ -62,6 +62,8 @@ def _kisa(s: str, uzunluk: int = 150) -> str:
 
 
 def _kadro(i) -> str:
+    if i.resmi_kadro:
+        return i.resmi_kadro
     for satir in i.karsilanan:
         m = _KADRO.match(satir)
         if m:
@@ -99,6 +101,8 @@ def ilan_mesaji(i, baslik_oneki: str = "🆕 Yeni ilan", *,
                 profil: dict | None = None) -> tuple[str, list[tuple[str, str]]]:
     durum = {"uygun": "✅ Profile uyuyor", "kontrol": "⚠️ Uygunluk doğrulanmadı",
              "uygun_degil": "❌ Profile uymuyor"}.get(i.durum, "⚠️ İlandan kontrol et")
+    if i.kamu_isci_belgeli and i.durum == "uygun":
+        durum = "✅ Temel şartlarınla eşleşiyor"
     tarih = _tarih(i.son_basvuru)
     if tarih and i.son_basvuru_saati:
         tarih += " " + i.son_basvuru_saati
@@ -115,6 +119,10 @@ def ilan_mesaji(i, baslik_oneki: str = "🆕 Yeni ilan", *,
     ])
     if i.basvuru_kanali and i.basvuru_kanali != "İlan metnine bak":
         satirlar.append(f"📝 <b>Başvuru:</b> {_e(_kisa(i.basvuru_kanali))}")
+    if i.kontenjan:
+        satirlar.append(f"👥 <b>Kontenjan:</b> {i.kontenjan}")
+    if i.notlar:
+        satirlar.extend(f"• {_e(_kisa(n, 150))}" for n in i.notlar[:3])
     # Başlıkta, tarihte ve puan satırında zaten görünen bilgileri tekrarlama.
     notlar = i.karsilanmayan or [
         s for s in i.kontrol if s not in ("Taban puan okunamadı", "KPSS puan türü ilandan okunamadı")

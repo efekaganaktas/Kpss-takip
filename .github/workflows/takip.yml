@@ -2,7 +2,9 @@ name: Takip
 
 on:
   schedule:
-    - cron: "0 5,9,13,17 * * *"   # TR saati 08:00, 12:00, 16:00, 20:00
+    - cron: "13 5,9,13,17 * * *"  # TR 08:13, 12:13, 16:13, 20:13
+    - cron: "47 17 * * *"          # TR 20:47 akşam özeti için yedek tarama
+    - cron: "31 18 * * *"          # TR 21:31 ikinci yedek; özet günde bir kez
   workflow_dispatch:
     inputs:
       telegram_test:
