@@ -2,11 +2,11 @@
  "kaynaklar": {
   "ilangov": {
    "ok": true,
-   "sayi": 167
+   "sayi": 149
   },
   "kariyerkapisi": {
    "ok": true,
-   "sayi": 41
+   "sayi": 38
   },
   "osym": {
    "ok": true,
@@ -14,16 +14,16 @@
   },
   "saglik": {
    "ok": true,
-   "sayi": 0
+   "sayi": 3
   },
   "kamu_ilan_kesif": {
    "ok": true,
    "sayi": 8
   }
  },
- "son_calisma": "2026-12-28T16:59:44+03:00",
+ "son_calisma": "2026-12-29T05:02:46+03:00",
  "kurulum_tamam": true,
- "kural_surumu": 6,
+ "kural_surumu": 7,
  "tohumlanan": [
   "ilangov",
   "kariyerkapisi",
