@@ -6,7 +6,7 @@
   },
   "kariyerkapisi": {
    "ok": true,
-   "sayi": 38
+   "sayi": 44
   },
   "osym": {
    "ok": true,
@@ -21,7 +21,7 @@
    "sayi": 8
   }
  },
- "son_calisma": "2026-12-30T15:48:43+03:00",
+ "son_calisma": "2026-12-30T23:15:01+03:00",
  "kurulum_tamam": true,
  "kural_surumu": 7,
  "tohumlanan": [
@@ -30,5 +30,6 @@
   "osym",
   "saglik",
   "kamu_ilan_kesif"
- ]
+ ],
+ "aksam_raporu": "2026-12-30"
 }
